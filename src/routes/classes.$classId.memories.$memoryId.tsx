@@ -131,7 +131,7 @@ function MemoryDetail() {
                       <div className={`mt-5 grid gap-3 ${s.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
                         {s.photos.map((p, i) => (
                           <button key={i} onClick={() => setLightbox(p.src)} className="overflow-hidden">
-                            <img src={p.src} alt={p.alt} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 hover:scale-105" />
+                            <img src={p.src} alt={p.alt} loading="lazy" className={`${s.photos.length > 1 ? "aspect-[4/3]" : "aspect-[21/9]"} w-full object-cover transition-transform duration-500 hover:scale-105`} />
                           </button>
                         ))}
                       </div>
