@@ -10,33 +10,58 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClassesClassIdIndexRouteImport } from './routes/classes.$classId.index'
+import { Route as ClassesClassIdMemoriesMemoryIdRouteImport } from './routes/classes.$classId.memories.$memoryId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClassesClassIdIndexRoute = ClassesClassIdIndexRouteImport.update({
+  id: '/classes/$classId/',
+  path: '/classes/$classId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassesClassIdMemoriesMemoryIdRoute =
+  ClassesClassIdMemoriesMemoryIdRouteImport.update({
+    id: '/classes/$classId/memories/$memoryId',
+    path: '/classes/$classId/memories/$memoryId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/classes/$classId/': typeof ClassesClassIdIndexRoute
+  '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/classes/$classId': typeof ClassesClassIdIndexRoute
+  '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/classes/$classId/': typeof ClassesClassIdIndexRoute
+  '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/classes/$classId/' | '/classes/$classId/memories/$memoryId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/classes/$classId' | '/classes/$classId/memories/$memoryId'
+  id:
+    | '__root__'
+    | '/'
+    | '/classes/$classId/'
+    | '/classes/$classId/memories/$memoryId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClassesClassIdIndexRoute: typeof ClassesClassIdIndexRoute
+  ClassesClassIdMemoriesMemoryIdRoute: typeof ClassesClassIdMemoriesMemoryIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +73,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/classes/$classId/': {
+      id: '/classes/$classId/'
+      path: '/classes/$classId'
+      fullPath: '/classes/$classId/'
+      preLoaderRoute: typeof ClassesClassIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/$classId/memories/$memoryId': {
+      id: '/classes/$classId/memories/$memoryId'
+      path: '/classes/$classId/memories/$memoryId'
+      fullPath: '/classes/$classId/memories/$memoryId'
+      preLoaderRoute: typeof ClassesClassIdMemoriesMemoryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClassesClassIdIndexRoute: ClassesClassIdIndexRoute,
+  ClassesClassIdMemoriesMemoryIdRoute: ClassesClassIdMemoriesMemoryIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
