@@ -66,7 +66,7 @@ function ClassHome() {
           </div>
         </div>
         <div className="absolute right-10 top-10 hidden w-44 rotate-6 bg-card p-2 pb-8 shadow-[var(--shadow-photo)] lg:block">
-          <img src={book.chapters[0].photos[1]} alt="School building" className="aspect-square w-full object-cover" loading="lazy" />
+          <img src={book.chapters[0]?.photos[1] ?? book.cover} alt="School building" className="aspect-square w-full object-cover" loading="lazy" />
           <p className="mt-2 text-center font-hand text-lg text-ink">Class of {book.classOf} ♡</p>
         </div>
       </section>
