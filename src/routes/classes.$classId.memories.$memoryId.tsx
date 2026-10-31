@@ -1,253 +1,646 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, MapPin, PenLine, Share2, X } from "lucide-react";
-import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Camera,
+  Flag,
+  Lock,
+  MapPin,
+  PenLine,
+  Share2,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AvatarStack, MemberAvatar } from "@/components/yearbook/avatar";
-import { classById, memberById, memoryById, relatedMemories, type Comment, type Story } from "@/lib/yearbook-data";
+import { Lightbox } from "@/components/yearbook/lightbox";
+import { PhotoUploader } from "@/components/yearbook/photo-uploader";
+import { DemoNote, EmptyState, HandNote, PageShell } from "@/components/yearbook/ui";
+import {
+  classById,
+  memberById,
+  photoCount,
+  relatedMemories,
+  useStore,
+} from "@/lib/store";
+import { formatDate, formatEventRange, plural } from "@/lib/format";
 
 export const Route = createFileRoute("/classes/$classId/memories/$memoryId")({
-  loader: ({ params }) => {
-    const book = classById(params.classId);
-    const memory = memoryById(params.memoryId);
-    if (!book || !memory) throw notFound();
-    return { book, memory };
-  },
-  head: ({ loaderData }) => {
-    const t = loaderData ? loaderData.memory.title : "Memory";
-    const d = loaderData
-      ? `${loaderData.memory.eventDateLabel}${loaderData.memory.location ? ` · ${loaderData.memory.location}` : ""} — stories from ${loaderData.book.school} Class of ${loaderData.book.classOf}.`
-      : "A shared class memory.";
-    return {
-      meta: [
-        { title: `${t} | OurYearbook` },
-        { name: "description", content: d },
-        { property: "og:title", content: t },
-        { property: "og:description", content: d },
-        { property: "og:type", content: "article" },
-        { name: "twitter:card", content: "summary_large_image" },
-      ],
-    };
-  },
-  notFoundComponent: () => <p className="p-12 text-center text-muted-foreground">This memory doesn't exist or you don't have access.</p>,
+  head: ({ params }) => ({
+    meta: [
+      { title: "A memory | OurYearbook" },
+      {
+        name: "description",
+        content: `One shared memory from the class yearbook, with every classmate's own side of the story. (${params.memoryId})`,
+      },
+      { property: "og:type", content: "article" },
+    ],
+  }),
   component: MemoryDetail,
 });
 
-const ME = "alex";
-const today = () => new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-
 function MemoryDetail() {
-  const { book, memory } = Route.useLoaderData();
-  const [stories, setStories] = useState<Story[]>(memory.stories);
-  const [comments, setComments] = useState<Comment[]>(memory.comments);
+  const { classId, memoryId } = Route.useParams();
+  const { state, me, actions } = useStore();
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState("");
+  const [draftPhotos, setDraftPhotos] = useState<string[]>([]);
   const [comment, setComment] = useState("");
-  const [lightbox, setLightbox] = useState<string | null>(null);
-  const photos = stories.flatMap((s) => s.photos);
-  const related = relatedMemories(memory);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const commentRef = useRef<HTMLInputElement>(null);
+
+  const book = classById(state, classId);
+  const memory = state.memories.find((m) => m.id === memoryId && m.classId === classId);
+
+  useEffect(() => {
+    setWriting(false);
+    setDraft("");
+    setDraftPhotos([]);
+    setComment("");
+    setReplyTo(null);
+  }, [memoryId]);
+
+  const photos = useMemo(() => {
+    if (!memory) return [];
+    const seen = new Set<string>();
+    return memory.stories
+      .flatMap((s) => s.photos.map((p) => ({ ...p, authorId: s.authorId })))
+      .filter((p) => {
+        const key = p.src.slice(-40) + p.alt;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [memory]);
+
+  if (!book || !memory) {
+    return (
+      <main className="pb-20">
+        <PageShell className="max-w-xl pt-20">
+          <EmptyState
+            icon={<Lock className="h-7 w-7" strokeWidth={1.5} />}
+            title="This memory isn't available"
+            body="It may have been removed, or it belongs to a class you haven't joined. Memories are never public."
+            action={
+              <Button asChild>
+                <Link to="/classes">Back to my classes</Link>
+              </Button>
+            }
+          />
+        </PageShell>
+      </main>
+    );
+  }
+
+  const related = relatedMemories(state, memory);
+  const isMember = state.memberships.some((m) => m.classId === classId && m.memberId === me.id);
 
   const openWriter = () => {
     setWriting(true);
-    setTimeout(() => document.getElementById("story-form")?.scrollIntoView({ block: "center" }), 0);
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
-  const submitStory = () => {
+
+  const submitStory = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!draft.trim()) return;
-    setStories((s) => [...s, { id: crypto.randomUUID(), authorId: ME, sharedAt: today(), text: draft.trim(), photos: [] }]);
+    actions.addStory(memory.id, draft.trim(), draftPhotos);
     setDraft("");
+    setDraftPhotos([]);
     setWriting(false);
-    toast("Your side of the story was added (demo — not saved).");
+    toast("Your side of the story was added. Saved in this browser only.");
+  };
+
+  const submitComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!comment.trim()) return;
+    actions.addComment(memory.id, comment.trim());
+    setComment("");
+    setReplyTo(null);
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}/classes/${book.id}/memories/${memory.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: memory.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast("Link copied. Only signed-in classmates of this class can open it.");
+    } catch {
+      toast("Sharing was cancelled.");
+    }
   };
 
   const tabs = [
-    ["story", "Story", stories.length],
+    ["story", "Story", memory.stories.length],
     ["photos", "Photos", photos.length],
-    ["classmates", "Classmates", memory.participantCount],
-    ["comments", "Comments", comments.length],
+    ["classmates", "Classmates", memory.participantIds.length],
+    ["comments", "Comments", memory.comments.length],
   ] as const;
 
   return (
-    <main className="pb-24">
-      <section className="relative isolate min-h-[520px] overflow-hidden md:min-h-[600px]">
-        <img src={memory.cover} alt={memory.title} width={1600} height={912} className="absolute inset-0 -z-10 h-full w-full object-cover" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-overlay/85 via-overlay/25 to-overlay/30" />
-        <div className="mx-auto flex min-h-[520px] max-w-[1440px] flex-col px-4 py-6 text-overlay-foreground md:min-h-[600px] md:px-8">
+    <main className="pb-28 sm:pb-20">
+      {/* Cover */}
+      <section className="relative isolate overflow-hidden">
+        {memory.cover ? (
+          <img
+            src={memory.cover}
+            alt={memory.title}
+            className="absolute inset-0 -z-10 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0 -z-10 bg-primary" />
+        )}
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0f140c]/90 via-[#0f140c]/35 to-[#0f140c]/45" />
+        <PageShell className="flex min-h-[500px] flex-col py-6 text-[#f6f1e6] md:min-h-[580px]">
           <div className="flex items-center justify-between gap-3">
-            <Link to="/classes/$classId" params={{ classId: book.id }} className="inline-flex min-w-0 items-center gap-2 text-sm opacity-90 hover:opacity-100">
-              <ArrowLeft className="h-4 w-4 shrink-0" /> <span className="truncate">Back to Class of {book.classOf} · {memory.year}</span>
+            <Link
+              to="/classes/$classId/years/$year"
+              params={{ classId: book.id, year: String(memory.year) }}
+              className="inline-flex min-w-0 items-center gap-2 text-sm text-[#f6f1e6]/90 hover:text-[#f6f1e6]"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                Back to {memory.year} · {book.school} Class of {book.classOf}
+              </span>
             </Link>
-            <Button size="sm" variant="secondary" onClick={() => toast("Share links are only visible to signed-in classmates (demo).")}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0 bg-[#f6f1e6]/15 text-[#f6f1e6] hover:bg-[#f6f1e6]/25"
+              onClick={share}
+            >
               <Share2 /> Share
             </Button>
           </div>
-          <div className="mt-auto animate-fade-up">
-            <h1 className="font-serif text-4xl leading-tight md:text-6xl">{memory.title}</h1>
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
-              <span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" /> {memory.eventDateLabel}</span>
-              {memory.location && <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4" /> {memory.location}</span>}
+
+          <div className="mt-auto max-w-3xl animate-fade-up">
+            <p className="text-[11px] uppercase tracking-[0.3em] text-[#f6f1e6]/70">
+              {memory.tags.join(" · ")}
+            </p>
+            <h1 className="mt-3 font-serif text-4xl leading-[1.05] md:text-6xl">{memory.title}</h1>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm md:text-base">
+              <span className="inline-flex items-center gap-2">
+                <CalendarDays className="h-4 w-4" /> {formatEventRange(memory.eventDate, memory.eventDateEnd)}
+              </span>
+              {memory.location ? (
+                <span className="inline-flex items-center gap-2">
+                  <MapPin className="h-4 w-4" /> {memory.location}
+                </span>
+              ) : null}
             </div>
-            <div className="mt-5 flex items-center gap-3">
-              <AvatarStack ids={memory.participantIds} extra={memory.participantCount - memory.participantIds.length} />
-              <span className="text-sm">{memory.participantCount} classmates were here</span>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <AvatarStack ids={memory.participantIds.slice(0, 6)} />
+              <span className="text-sm">
+                {plural(memory.participantIds.length, "classmate")} were here
+              </span>
             </div>
           </div>
-          {memory.quote && <p className="absolute bottom-10 right-10 hidden max-w-60 text-right font-hand text-3xl leading-tight lg:block">{memory.quote} ♡</p>}
-        </div>
+        </PageShell>
+        {memory.quote ? (
+          <p className="absolute bottom-12 right-8 hidden max-w-56 text-right font-hand text-3xl leading-tight text-[#f6f1e6]/95 lg:block">
+            {memory.quote} ♡
+          </p>
+        ) : null}
       </section>
 
+      {/* In-page nav */}
       <div className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] items-center gap-4 px-4 md:px-8">
-          <nav className="flex min-w-0 flex-1 gap-5 overflow-x-auto py-3 text-sm">
+        <PageShell className="flex items-center gap-4">
+          <nav className="flex min-w-0 flex-1 gap-4 overflow-x-auto py-3 text-[13px] sm:gap-5 sm:text-sm">
             {tabs.map(([id, label, n]) => (
               <a key={id} href={`#${id}`} className="shrink-0 text-muted-foreground hover:text-foreground">
-                {label} <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs">{n}</span>
+                {label} <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[11px]">{n}</span>
               </a>
             ))}
           </nav>
-          <Button size="sm" className="hidden shrink-0 sm:inline-flex" onClick={openWriter}>Add Your Side of the Story <PenLine /></Button>
-        </div>
+          <Button size="sm" className="hidden shrink-0 sm:inline-flex" onClick={openWriter}>
+            Add Your Side of the Story <PenLine />
+          </Button>
+        </PageShell>
       </div>
-      <Button className="fixed bottom-4 left-4 right-4 z-30 shadow-lg sm:hidden" size="lg" onClick={openWriter}>Add Your Side of the Story <PenLine /></Button>
 
-      <div className="mx-auto grid max-w-[1440px] gap-12 px-4 py-12 md:px-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {!isMember ? (
+        <PageShell className="pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border border-accent/50 bg-accent/10 px-5 py-4">
+            <p className="text-sm">
+              You're reading as a guest. Join the class to add your own paragraph or comment.
+            </p>
+            <Button asChild size="sm">
+              <Link to="/join/$token" params={{ token: book.inviteToken }}>
+                Join this class
+              </Link>
+            </Button>
+          </div>
+        </PageShell>
+      ) : null}
+
+      <PageShell className="grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-16">
-          <section id="story" className="scroll-mt-32 space-y-14">
-            {stories.map((s) => {
-              const a = memberById(s.authorId);
-              return (
-                <article key={s.id} className="grid gap-4 md:grid-cols-[110px_minmax(0,1fr)]">
-                  <p className="text-xs text-muted-foreground md:pt-3">{s.sharedAt}</p>
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <MemberAvatar id={s.authorId} className="h-11 w-11" />
-                      <div className="min-w-0">
-                        <p className="font-medium">{a?.name}</p>
-                        <p className="text-xs text-muted-foreground">Shared on {s.sharedAt}</p>
-                      </div>
-                    </div>
-                    <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed">{s.text}</p>
-                    {s.photos.length > 0 && (
-                      <div className={`mt-5 grid gap-3 ${s.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-                        {s.photos.map((p, i) => (
-                          <button key={i} onClick={() => setLightbox(p.src)} className="overflow-hidden">
-                            <img src={p.src} alt={p.alt} loading="lazy" className={`${s.photos.length > 1 ? "aspect-[4/3]" : "aspect-[21/9]"} w-full object-cover transition-transform duration-500 hover:scale-105`} />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-            {writing && (
-              <div id="story-form" className="border border-border bg-card p-6 md:ml-[126px]">
-                <p className="font-serif text-xl">Your side of the story</p>
-                <p className="text-xs text-muted-foreground">Signed as {memberById(ME)?.name}. It's shown separately — nobody else can edit it.</p>
-                <Textarea className="mt-4 min-h-32" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What do you remember about this day?" />
-                <div className="mt-4 flex gap-3">
-                  <Button onClick={submitStory} disabled={!draft.trim()}>Add to the story</Button>
-                  <Button variant="ghost" onClick={() => setWriting(false)}>Cancel</Button>
-                </div>
+          {/* Story */}
+          <section id="story" className="scroll-mt-32">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-3xl">The story, in their words</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Each paragraph is signed by the classmate who wrote it. Nobody can edit anyone
+                  else's page.
+                </p>
               </div>
+              <span className="text-xs text-muted-foreground">
+                Event: {formatDate(memory.eventDate)} · first added {formatDate(memory.createdAt)}
+              </span>
+            </div>
+
+            {memory.stories.length === 0 ? (
+              <EmptyState
+                className="mt-6"
+                icon={<PenLine className="h-6 w-6" strokeWidth={1.5} />}
+                title="Nobody has written this one down yet"
+                body="Be the first. A few sentences and one photo are enough to start the page."
+                action={
+                  <Button onClick={openWriter}>
+                    <PenLine /> Add your side of the story
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="mt-8 space-y-14">
+                {memory.stories.map((s, i) => {
+                  const author = memberById(state, s.authorId);
+                  const isMine = s.authorId === me.id;
+                  return (
+                    <div key={s.id}>
+                      <article className="grid gap-4 md:grid-cols-[104px_minmax(0,1fr)]">
+                        <p className="text-xs text-muted-foreground md:pt-4">{formatDate(s.sharedAt)}</p>
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <Link to="/members/$memberId" params={{ memberId: s.authorId }}>
+                              <MemberAvatar id={s.authorId} className="h-11 w-11" />
+                            </Link>
+                            <div className="min-w-0">
+                              <Link
+                                to="/members/$memberId"
+                                params={{ memberId: s.authorId }}
+                                className="font-medium hover:underline hover:underline-offset-4"
+                              >
+                                {author?.name ?? "A classmate"}
+                              </Link>
+                              <p className="text-xs text-muted-foreground">
+                                Shared on {formatDate(s.sharedAt)}
+                                {isMine ? " · your paragraph" : ""}
+                                {s.sharedAt.slice(0, 4) !== memory.eventDate.slice(0, 4)
+                                  ? ` · added ${Number(s.sharedAt.slice(0, 4)) - Number(memory.eventDate.slice(0, 4))} years later`
+                                  : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed">{s.text}</p>
+                          {s.photos.length > 0 ? (
+                            <div
+                              className={
+                                s.photos.length > 1
+                                  ? "mt-5 grid gap-3 sm:grid-cols-2"
+                                  : "mt-5 grid gap-3"
+                              }
+                            >
+                              {s.photos.map((p, j) => {
+                                const idx = photos.findIndex(
+                                  (x) => x.src === p.src && x.alt === p.alt,
+                                );
+                                return (
+                                  <button
+                                    key={`${p.src.slice(-16)}-${j}`}
+                                    type="button"
+                                    onClick={() => setLightbox(idx >= 0 ? idx : 0)}
+                                    className="group overflow-hidden bg-card p-1.5 shadow-[var(--shadow-photo)]"
+                                  >
+                                    <img
+                                      src={p.src}
+                                      alt={p.alt}
+                                      loading="lazy"
+                                      className={
+                                        s.photos.length > 1
+                                          ? "aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                                          : "aspect-[21/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                                      }
+                                    />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      </article>
+                      {i === 0 && memory.quote ? (
+                        <div className="mt-10 md:ml-[120px]">
+                          <HandNote rotate="1deg" className="inline-block max-w-sm">
+                            “{memory.quote}”
+                          </HandNote>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div ref={formRef} className="scroll-mt-32">
+              {writing ? (
+                <form onSubmit={submitStory} className="mt-12 border border-border bg-card p-6">
+                  <p className="font-serif text-xl">Your side of the story</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Signed as {me.name}. It appears as its own paragraph — nobody else can edit it.
+                  </p>
+                  <Textarea
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="What do you remember about this day?"
+                    className="mt-4 min-h-32"
+                    aria-label="Your side of the story"
+                  />
+                  <div className="mt-4">
+                    <PhotoUploader
+                      value={draftPhotos}
+                      onChange={setDraftPhotos}
+                      max={3}
+                      hint="Up to 3 photos from this day. Resized in your browser, saved locally."
+                    />
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <Button type="submit" disabled={!draft.trim()}>
+                      Add to the story
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={() => setWriting(false)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-border pt-6">
+                  <Button onClick={openWriter}>
+                    <PenLine /> Add Your Side of the Story
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    It will be filed under {memory.year}, next to everyone else's version.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Photos */}
+          <section id="photos" className="scroll-mt-32">
+            <h2 className="font-serif text-3xl">Photos</h2>
+            {photos.length === 0 ? (
+              <EmptyState
+                className="mt-5"
+                icon={<Camera className="h-6 w-6" strokeWidth={1.5} />}
+                title="No photos on this page yet"
+                body="A memory can be text only. Add a photo when you have one."
+              />
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {plural(photos.length, "photo")} contributed by classmates. Tap any photo to open
+                  the viewer.
+                </p>
+                <div className="mt-5 flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible">
+                  {photos.map((p, i) => (
+                    <button
+                      key={`${p.src.slice(-16)}-${i}`}
+                      type="button"
+                      onClick={() => setLightbox(i)}
+                      className="group w-56 shrink-0 snap-start overflow-hidden sm:w-auto"
+                    >
+                      <img
+                        src={p.src}
+                        alt={p.alt}
+                        loading="lazy"
+                        className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
           </section>
 
-          <section id="photos" className="scroll-mt-32">
-            <h2 className="font-serif text-3xl">Photos</h2>
-            <div className="mt-5 flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible">
-              {photos.map((p, i) => (
-                <button key={i} onClick={() => setLightbox(p.src)} className="w-64 shrink-0 snap-start sm:w-auto">
-                  <img src={p.src} alt={p.alt} loading="lazy" className="aspect-square w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          </section>
-
+          {/* Classmates */}
           <section id="classmates" className="scroll-mt-32">
-            <h2 className="font-serif text-3xl">Classmates</h2>
-            <div className="mt-5 flex flex-wrap gap-5">
+            <h2 className="font-serif text-3xl">Classmates who were here</h2>
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-4">
               {memory.participantIds.map((id) => (
-                <div key={id} className="flex items-center gap-2">
+                <Link
+                  key={id}
+                  to="/members/$memberId"
+                  params={{ memberId: id }}
+                  className="flex items-center gap-2 text-sm hover:underline hover:underline-offset-4"
+                >
                   <MemberAvatar id={id} className="h-10 w-10" />
-                  <span className="text-sm">{memberById(id)?.name}</span>
-                </div>
+                  {memberById(state, id)?.name}
+                </Link>
               ))}
-              <span className="self-center text-sm text-muted-foreground">+{memory.participantCount - memory.participantIds.length} more</span>
             </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Tagged by whoever added the memory. Only classmates who joined the class are shown.
+            </p>
           </section>
 
+          {/* Comments */}
           <section id="comments" className="scroll-mt-32">
             <h2 className="font-serif text-3xl">Comments</h2>
-            <p className="text-sm text-muted-foreground">Quick notes and replies — separate from the story.</p>
-            <ul className="mt-5 space-y-4">
-              {comments.length === 0 && <li className="text-sm text-muted-foreground">No comments yet. Say hi!</li>}
-              {comments.map((c) => (
-                <li key={c.id} className="flex gap-3 border-b border-border pb-4">
-                  <MemberAvatar id={c.authorId} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm"><span className="font-medium">{memberById(c.authorId)?.name}</span> <span className="text-xs text-muted-foreground">· {c.at}</span></p>
-                    <p className="mt-1 text-sm">{c.text}</p>
-                    <div className="mt-1 flex gap-4 text-xs text-muted-foreground">
-                      <button onClick={() => toast("Replies are coming soon (demo).")}>Reply</button>
-                      {c.authorId === ME ? (
-                        <button onClick={() => setComments((cs) => cs.filter((x) => x.id !== c.id))}>Delete</button>
-                      ) : (
-                        <button onClick={() => toast("Thanks — this comment was reported (demo).")}>Report</button>
-                      )}
+            <p className="mt-1 text-sm text-muted-foreground">
+              Short notes and replies — kept separate from the signed stories above.
+            </p>
+            <ul className="mt-6 space-y-5">
+              {memory.comments.length === 0 ? (
+                <li className="text-sm text-muted-foreground">No comments yet. Say hi.</li>
+              ) : null}
+              {memory.comments.map((c) => {
+                const mine = c.authorId === me.id;
+                return (
+                  <li key={c.id} className="flex gap-3 border-b border-border pb-5">
+                    <MemberAvatar id={c.authorId} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm">
+                        <Link
+                          to="/members/$memberId"
+                          params={{ memberId: c.authorId }}
+                          className="font-medium hover:underline hover:underline-offset-4"
+                        >
+                          {memberById(state, c.authorId)?.name}
+                        </Link>{" "}
+                        <span className="text-xs text-muted-foreground">· {formatDate(c.at)}</span>
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed">{c.text}</p>
+                      <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyTo(c.authorId);
+                            commentRef.current?.focus();
+                          }}
+                          className="hover:text-foreground"
+                        >
+                          Reply
+                        </button>
+                        {mine ? (
+                          <button
+                            type="button"
+                            onClick={() => actions.deleteComment(memory.id, c.id)}
+                            className="inline-flex items-center gap-1 hover:text-destructive"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toast("Reported to the class owner (demo).")}
+                            className="inline-flex items-center gap-1 hover:text-foreground"
+                          >
+                            <Flag className="h-3 w-3" /> Report
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
-            <form
-              className="mt-5 flex gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!comment.trim()) return;
-                setComments((cs) => [...cs, { id: crypto.randomUUID(), authorId: ME, at: today(), text: comment.trim() }]);
-                setComment("");
-              }}
-            >
-              <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-              <Button type="submit" variant="outline" disabled={!comment.trim()}>Post</Button>
+            <form onSubmit={submitComment} className="mt-5">
+              {replyTo ? (
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Replying to {memberById(state, replyTo)?.name}
+                  <button
+                    type="button"
+                    className="ml-2 underline underline-offset-4"
+                    onClick={() => setReplyTo(null)}
+                  >
+                    cancel
+                  </button>
+                </p>
+              ) : null}
+              <div className="flex gap-3">
+                <input
+                  ref={commentRef}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder={replyTo ? `Reply to ${memberById(state, replyTo)?.name}…` : "Write a comment…"}
+                  aria-label="Write a comment"
+                  className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                />
+                <Button type="submit" variant="outline" disabled={!comment.trim()}>
+                  Post
+                </Button>
+              </div>
             </form>
           </section>
         </div>
 
+        {/* Sidebar */}
         <aside className="space-y-6">
-          {memory.location && (
-            <div className="border border-border bg-card p-5">
-              <p className="inline-flex items-center gap-2 font-medium"><MapPin className="h-4 w-4 text-accent" /> {memory.location}</p>
-              <a className="mt-2 block text-sm text-primary underline underline-offset-4" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/${encodeURIComponent(memory.location)}`}>View on map →</a>
+          <div className="border border-border bg-card p-5">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+              Where it happened
+            </p>
+            {memory.location ? (
+              <>
+                <p className="mt-2 inline-flex items-center gap-2 font-medium">
+                  <MapPin className="h-4 w-4 text-accent" /> {memory.location}
+                </p>
+                <a
+                  className="mt-2 block text-sm text-primary underline underline-offset-4"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={`https://www.google.com/maps/search/${encodeURIComponent(memory.location)}`}
+                >
+                  View on map →
+                </a>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                No location was added for this memory.
+              </p>
+            )}
+          </div>
+
+          <div className="border border-border bg-card p-5">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+              People in this memory
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {memory.participantIds.slice(0, 6).map((id) => (
+                <Link key={id} to="/members/$memberId" params={{ memberId: id }}>
+                  <MemberAvatar id={id} className="h-8 w-8" />
+                </Link>
+              ))}
+              {memory.participantIds.length > 6 ? (
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-muted text-[10px] text-muted-foreground">
+                  +{memory.participantIds.length - 6}
+                </span>
+              ) : null}
             </div>
-          )}
+            <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Users className="h-3.5 w-3.5" /> {plural(memory.participantIds.length, "person", "people")} ·{" "}
+              {plural(photoCount(memory), "photo")}
+            </p>
+          </div>
+
           <div className="border border-border bg-card p-5">
             <p className="font-medium">Related memories</p>
             <ul className="mt-4 space-y-4">
               {related.map((m) => (
                 <li key={m.id}>
-                  <Link to="/classes/$classId/memories/$memoryId" params={{ classId: book.id, memoryId: m.id }} className="flex items-center gap-3 hover:opacity-80">
-                    <img src={m.cover} alt="" loading="lazy" className="h-12 w-16 shrink-0 object-cover" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{m.title}</p>
-                      <p className="text-xs text-muted-foreground">{m.eventDateLabel}</p>
-                    </div>
+                  <Link
+                    to="/classes/$classId/memories/$memoryId"
+                    params={{ classId: book.id, memoryId: m.id }}
+                    className="flex items-center gap-3 hover:opacity-80"
+                  >
+                    {m.cover ? (
+                      <img src={m.cover} alt="" loading="lazy" className="h-12 w-16 shrink-0 object-cover" />
+                    ) : (
+                      <span className="h-12 w-16 shrink-0 bg-muted" />
+                    )}
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{m.title}</span>
+                      <span className="block text-xs text-muted-foreground">{formatDate(m.eventDate)}</span>
+                    </span>
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
-          <p className="rotate-[-2deg] bg-paper p-6 font-hand text-2xl leading-snug text-ink shadow-[var(--shadow-photo)]">Same people, different paths, still connected ♡</p>
+
+          <HandNote rotate="-2deg">Same people, different paths, still connected ♡</HandNote>
+
+          <DemoNote>
+            The event date ({formatDate(memory.eventDate)}) and the upload date (
+            {formatDate(memory.createdAt)}) are stored separately: this page stays in {memory.year},
+            while new additions show up under “Recently added”.
+          </DemoNote>
         </aside>
+      </PageShell>
+
+      {/* Mobile CTA */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-3 backdrop-blur sm:hidden">
+        <Button className="w-full" size="lg" onClick={openWriter}>
+          <PenLine /> Add Your Side of the Story
+        </Button>
       </div>
 
-      {lightbox && (
-        <div role="dialog" aria-modal className="fixed inset-0 z-50 grid place-items-center bg-overlay/90 p-4" onClick={() => setLightbox(null)}>
-          <button aria-label="Close" className="absolute right-4 top-4 text-overlay-foreground"><X className="h-7 w-7" /></button>
-          <img src={lightbox} alt="" className="max-h-[85vh] max-w-full object-contain" />
-        </div>
-      )}
+      <Lightbox
+        photos={photos.map((p) => ({ src: p.src, alt: p.alt }))}
+        index={lightbox}
+        onIndexChange={setLightbox}
+        onClose={() => setLightbox(null)}
+      />
     </main>
   );
 }

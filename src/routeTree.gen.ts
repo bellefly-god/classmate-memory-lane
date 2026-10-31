@@ -10,12 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ClassesIndexRouteImport } from './routes/classes.index'
+import { Route as ClassesNewRouteImport } from './routes/classes.new'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as LettersIndexRouteImport } from './routes/letters.index'
+import { Route as LettersNewRouteImport } from './routes/letters.new'
+import { Route as MembersMemberIdRouteImport } from './routes/members.$memberId'
 import { Route as ClassesClassIdIndexRouteImport } from './routes/classes.$classId.index'
+import { Route as ClassesClassIdClassmatesRouteImport } from './routes/classes.$classId.classmates'
 import { Route as ClassesClassIdMemoriesMemoryIdRouteImport } from './routes/classes.$classId.memories.$memoryId'
+import { Route as ClassesClassIdMemoriesNewRouteImport } from './routes/classes.$classId.memories.new'
+import { Route as ClassesClassIdYearsYearRouteImport } from './routes/classes.$classId.years.$year'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassesIndexRoute = ClassesIndexRouteImport.update({
+  id: '/classes/',
+  path: '/classes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassesNewRoute = ClassesNewRouteImport.update({
+  id: '/classes/new',
+  path: '/classes/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LettersIndexRoute = LettersIndexRouteImport.update({
+  id: '/letters/',
+  path: '/letters/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LettersNewRoute = LettersNewRouteImport.update({
+  id: '/letters/new',
+  path: '/letters/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MembersMemberIdRoute = MembersMemberIdRouteImport.update({
+  id: '/members/$memberId',
+  path: '/members/$memberId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClassesClassIdIndexRoute = ClassesClassIdIndexRouteImport.update({
@@ -23,45 +74,145 @@ const ClassesClassIdIndexRoute = ClassesClassIdIndexRouteImport.update({
   path: '/classes/$classId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClassesClassIdClassmatesRoute =
+  ClassesClassIdClassmatesRouteImport.update({
+    id: '/classes/$classId/classmates',
+    path: '/classes/$classId/classmates',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ClassesClassIdMemoriesMemoryIdRoute =
   ClassesClassIdMemoriesMemoryIdRouteImport.update({
     id: '/classes/$classId/memories/$memoryId',
     path: '/classes/$classId/memories/$memoryId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ClassesClassIdMemoriesNewRoute =
+  ClassesClassIdMemoriesNewRouteImport.update({
+    id: '/classes/$classId/memories/new',
+    path: '/classes/$classId/memories/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ClassesClassIdYearsYearRoute = ClassesClassIdYearsYearRouteImport.update({
+  id: '/classes/$classId/years/$year',
+  path: '/classes/$classId/years/$year',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/settings': typeof SettingsRoute
+  '/classes/new': typeof ClassesNewRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/letters/new': typeof LettersNewRoute
+  '/members/$memberId': typeof MembersMemberIdRoute
+  '/classes/': typeof ClassesIndexRoute
+  '/letters/': typeof LettersIndexRoute
+  '/classes/$classId/classmates': typeof ClassesClassIdClassmatesRoute
   '/classes/$classId/': typeof ClassesClassIdIndexRoute
   '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
+  '/classes/$classId/memories/new': typeof ClassesClassIdMemoriesNewRoute
+  '/classes/$classId/years/$year': typeof ClassesClassIdYearsYearRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/settings': typeof SettingsRoute
+  '/classes/new': typeof ClassesNewRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/letters/new': typeof LettersNewRoute
+  '/members/$memberId': typeof MembersMemberIdRoute
+  '/classes': typeof ClassesIndexRoute
+  '/letters': typeof LettersIndexRoute
+  '/classes/$classId/classmates': typeof ClassesClassIdClassmatesRoute
   '/classes/$classId': typeof ClassesClassIdIndexRoute
   '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
+  '/classes/$classId/memories/new': typeof ClassesClassIdMemoriesNewRoute
+  '/classes/$classId/years/$year': typeof ClassesClassIdYearsYearRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/settings': typeof SettingsRoute
+  '/classes/new': typeof ClassesNewRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/letters/new': typeof LettersNewRoute
+  '/members/$memberId': typeof MembersMemberIdRoute
+  '/classes/': typeof ClassesIndexRoute
+  '/letters/': typeof LettersIndexRoute
+  '/classes/$classId/classmates': typeof ClassesClassIdClassmatesRoute
   '/classes/$classId/': typeof ClassesClassIdIndexRoute
   '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
+  '/classes/$classId/memories/new': typeof ClassesClassIdMemoriesNewRoute
+  '/classes/$classId/years/$year': typeof ClassesClassIdYearsYearRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/classes/$classId/' | '/classes/$classId/memories/$memoryId'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/settings'
+    | '/classes/new'
+    | '/join/$token'
+    | '/letters/new'
+    | '/members/$memberId'
+    | '/classes/'
+    | '/letters/'
+    | '/classes/$classId/classmates'
+    | '/classes/$classId/'
+    | '/classes/$classId/memories/$memoryId'
+    | '/classes/$classId/memories/new'
+    | '/classes/$classId/years/$year'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/classes/$classId' | '/classes/$classId/memories/$memoryId'
+  to:
+    | '/'
+    | '/auth'
+    | '/settings'
+    | '/classes/new'
+    | '/join/$token'
+    | '/letters/new'
+    | '/members/$memberId'
+    | '/classes'
+    | '/letters'
+    | '/classes/$classId/classmates'
+    | '/classes/$classId'
+    | '/classes/$classId/memories/$memoryId'
+    | '/classes/$classId/memories/new'
+    | '/classes/$classId/years/$year'
   id:
     | '__root__'
     | '/'
+    | '/auth'
+    | '/settings'
+    | '/classes/new'
+    | '/join/$token'
+    | '/letters/new'
+    | '/members/$memberId'
+    | '/classes/'
+    | '/letters/'
+    | '/classes/$classId/classmates'
     | '/classes/$classId/'
     | '/classes/$classId/memories/$memoryId'
+    | '/classes/$classId/memories/new'
+    | '/classes/$classId/years/$year'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthRoute: typeof AuthRoute
+  SettingsRoute: typeof SettingsRoute
+  ClassesNewRoute: typeof ClassesNewRoute
+  JoinTokenRoute: typeof JoinTokenRoute
+  LettersNewRoute: typeof LettersNewRoute
+  MembersMemberIdRoute: typeof MembersMemberIdRoute
+  ClassesIndexRoute: typeof ClassesIndexRoute
+  LettersIndexRoute: typeof LettersIndexRoute
+  ClassesClassIdClassmatesRoute: typeof ClassesClassIdClassmatesRoute
   ClassesClassIdIndexRoute: typeof ClassesClassIdIndexRoute
   ClassesClassIdMemoriesMemoryIdRoute: typeof ClassesClassIdMemoriesMemoryIdRoute
+  ClassesClassIdMemoriesNewRoute: typeof ClassesClassIdMemoriesNewRoute
+  ClassesClassIdYearsYearRoute: typeof ClassesClassIdYearsYearRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -73,11 +224,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/': {
+      id: '/classes/'
+      path: '/classes'
+      fullPath: '/classes/'
+      preLoaderRoute: typeof ClassesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/new': {
+      id: '/classes/new'
+      path: '/classes/new'
+      fullPath: '/classes/new'
+      preLoaderRoute: typeof ClassesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/letters/': {
+      id: '/letters/'
+      path: '/letters'
+      fullPath: '/letters/'
+      preLoaderRoute: typeof LettersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/letters/new': {
+      id: '/letters/new'
+      path: '/letters/new'
+      fullPath: '/letters/new'
+      preLoaderRoute: typeof LettersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/members/$memberId': {
+      id: '/members/$memberId'
+      path: '/members/$memberId'
+      fullPath: '/members/$memberId'
+      preLoaderRoute: typeof MembersMemberIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/classes/$classId/': {
       id: '/classes/$classId/'
       path: '/classes/$classId'
       fullPath: '/classes/$classId/'
       preLoaderRoute: typeof ClassesClassIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/$classId/classmates': {
+      id: '/classes/$classId/classmates'
+      path: '/classes/$classId/classmates'
+      fullPath: '/classes/$classId/classmates'
+      preLoaderRoute: typeof ClassesClassIdClassmatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/classes/$classId/memories/$memoryId': {
@@ -87,13 +301,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClassesClassIdMemoriesMemoryIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/classes/$classId/memories/new': {
+      id: '/classes/$classId/memories/new'
+      path: '/classes/$classId/memories/new'
+      fullPath: '/classes/$classId/memories/new'
+      preLoaderRoute: typeof ClassesClassIdMemoriesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/$classId/years/$year': {
+      id: '/classes/$classId/years/$year'
+      path: '/classes/$classId/years/$year'
+      fullPath: '/classes/$classId/years/$year'
+      preLoaderRoute: typeof ClassesClassIdYearsYearRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthRoute: AuthRoute,
+  SettingsRoute: SettingsRoute,
+  ClassesNewRoute: ClassesNewRoute,
+  JoinTokenRoute: JoinTokenRoute,
+  LettersNewRoute: LettersNewRoute,
+  MembersMemberIdRoute: MembersMemberIdRoute,
+  ClassesIndexRoute: ClassesIndexRoute,
+  LettersIndexRoute: LettersIndexRoute,
+  ClassesClassIdClassmatesRoute: ClassesClassIdClassmatesRoute,
   ClassesClassIdIndexRoute: ClassesClassIdIndexRoute,
   ClassesClassIdMemoriesMemoryIdRoute: ClassesClassIdMemoriesMemoryIdRoute,
+  ClassesClassIdMemoriesNewRoute: ClassesClassIdMemoriesNewRoute,
+  ClassesClassIdYearsYearRoute: ClassesClassIdYearsYearRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,5 +1,6 @@
+import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
-import { memberById } from "@/lib/yearbook-data";
+import { useStore } from "@/lib/store";
 
 const tones = [
   "bg-chart-1 text-accent-foreground",
@@ -9,33 +10,68 @@ const tones = [
   "bg-chart-5 text-primary-foreground",
 ];
 
-export function MemberAvatar({ id, className }: { id: string; className?: string }) {
-  const m = memberById(id);
-  const initials = (m?.name ?? "?")
+const initialsOf = (name: string) =>
+  name
     .split(" ")
     .map((p) => p[0])
     .join("")
-    .slice(0, 2);
+    .slice(0, 2)
+    .toUpperCase();
+
+export function MemberAvatar({
+  id,
+  className,
+  ring = true,
+}: {
+  id: string;
+  className?: string;
+  ring?: boolean;
+}) {
+  const { state } = useStore();
+  const m = state.members.find((x) => x.id === id);
   return (
     <span
       title={m?.name}
+      aria-label={m?.name}
       className={cn(
-        "grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-card text-xs font-semibold",
+        "grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold",
+        ring && "border-2 border-card",
         tones[((m?.tone ?? 1) - 1) % tones.length],
         className,
       )}
     >
-      {initials}
+      {initialsOf(m?.name ?? "?")}
     </span>
   );
 }
 
-export function AvatarStack({ ids, extra }: { ids: string[]; extra?: number }) {
+export function AvatarStack({
+  ids,
+  extra,
+  className,
+  linked = true,
+}: {
+  ids: string[];
+  extra?: number;
+  className?: string;
+  linked?: boolean;
+}) {
   return (
-    <div className="flex -space-x-2">
-      {ids.map((id) => (
-        <MemberAvatar key={id} id={id} />
-      ))}
+    <div className={cn("flex -space-x-2", className)}>
+      {ids.map((id) =>
+        linked ? (
+          <Link
+            key={id}
+            to="/members/$memberId"
+            params={{ memberId: id }}
+            className="transition-transform hover:-translate-y-0.5"
+          >
+            <MemberAvatar id={id} />
+          </Link>
+        ) : (
+          <MemberAvatar key={id} id={id} />
+        ),
+      )}
       {extra && extra > 0 ? (
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-card bg-primary text-xs font-semibold text-primary-foreground">
           +{extra}

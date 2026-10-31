@@ -1,160 +1,404 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowRight, Camera, UserPlus } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  ArrowRight,
+  CalendarHeart,
+  Camera,
+  Check,
+  Copy,
+  Lock,
+  Mail,
+  Sparkles,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { AvatarStack } from "@/components/yearbook/avatar";
-import { classById, memoriesInYear, members, recentlyAdded } from "@/lib/yearbook-data";
+import {
+  DemoNote,
+  EmptyState,
+  HandNote,
+  Kicker,
+  MemoryCard,
+  PageShell,
+  Photo,
+  SectionHead,
+} from "@/components/yearbook/ui";
+import {
+  anniversaryMemories,
+  chaptersOfClass,
+  classById,
+  membersOfClass,
+  memoriesOfClass,
+  memoriesOfYear,
+  recentlyAdded,
+  useStore,
+  worthRevisiting,
+} from "@/lib/store";
+import { formatDate, monthLong, plural } from "@/lib/format";
 
 export const Route = createFileRoute("/classes/$classId/")({
-  loader: ({ params }) => {
-    const book = classById(params.classId);
-    if (!book) throw notFound();
-    return { book };
-  },
-  head: ({ loaderData }) => {
-    const t = loaderData ? `${loaderData.book.title} — ${loaderData.book.school} Class of ${loaderData.book.classOf}` : "Class yearbook";
-    const d = "Our class yearbook: shared memories, year by year.";
-    return {
-      meta: [
-        { title: `${t} | OurYearbook` },
-        { name: "description", content: d },
-        { property: "og:title", content: t },
-        { property: "og:description", content: d },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-      ],
-    };
-  },
-  notFoundComponent: () => <p className="p-12 text-center text-muted-foreground">This yearbook doesn't exist or you don't have access.</p>,
+  head: ({ params }) => ({
+    meta: [
+      { title: `Class yearbook | OurYearbook` },
+      {
+        name: "description",
+        content: `A shared digital yearbook for ${params.classId} — yearly chapters, classmates and the stories behind each memory.`,
+      },
+      { property: "og:type", content: "website" },
+    ],
+  }),
   component: ClassHome,
 });
 
 function ClassHome() {
-  const { book } = Route.useLoaderData();
-  const recent = recentlyAdded().slice(0, 3);
-  const revisit = recentlyAdded().find((m) => m.id === "last-summer")!;
-  const invite = () => {
-    navigator.clipboard?.writeText(`${window.location.origin}/join/demo-invite`);
-    toast("Invite link copied (demo link).");
+  const { classId } = Route.useParams();
+  const { state, me } = useStore();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const book = classById(state, classId);
+  const isMember = state.memberships.some((m) => m.classId === classId && m.memberId === me.id);
+
+  if (!book) {
+    return (
+      <main className="pb-20">
+        <PageShell className="max-w-xl pt-20">
+          <EmptyState
+            icon={<Lock className="h-7 w-7" strokeWidth={1.5} />}
+            title="This yearbook isn't available"
+            body="Either the link is wrong, or the class was removed. Only classmates with an invite can open a book."
+            action={
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button asChild>
+                  <Link to="/classes">Back to my classes</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/classes/new">Create a class</Link>
+                </Button>
+              </div>
+            }
+          />
+        </PageShell>
+      </main>
+    );
+  }
+
+  const members = membersOfClass(state, book.id);
+  const memories = memoriesOfClass(state, book.id);
+  const recent = recentlyAdded(state, book.id, 3);
+  const revisit = worthRevisiting(state, book.id);
+  const anniversaries = anniversaryMemories(state, book.id);
+  const chapters = chaptersOfClass(state, book.id);
+  const inviteUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/join/${book.inviteToken}`;
+
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      toast("Invite link copied.");
+    } catch {
+      toast("Copy failed — select the link and copy it manually.");
+    }
   };
 
   return (
-    <main className="pb-24">
+    <main className="pb-20">
       {/* Cover */}
-      <section className="relative isolate min-h-[560px] overflow-hidden md:min-h-[640px]">
-        <img src={book.cover} alt={`${book.school} class photo`} width={1600} height={912} className="absolute inset-0 -z-10 h-full w-full object-cover" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-overlay/75 via-overlay/35 to-transparent" />
-        <div className="mx-auto flex min-h-[560px] max-w-[1440px] flex-col justify-end gap-6 px-4 pb-10 text-overlay-foreground md:min-h-[640px] md:px-8 md:pb-14">
-          <div className="animate-fade-up max-w-xl">
-            <p className="text-xs uppercase tracking-[0.3em] opacity-80">A yearbook · demo class</p>
-            <h1 className="mt-3 font-serif text-5xl italic leading-[1.05] md:text-7xl">{book.title}</h1>
+      <section className="relative isolate overflow-hidden">
+        <img
+          src={book.cover}
+          alt={`${book.school} class photo`}
+          className="absolute inset-0 -z-10 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#11170e]/85 via-[#11170e]/45 to-[#11170e]/5" />
+        <PageShell className="flex min-h-[520px] flex-col justify-end gap-6 pb-10 pt-16 text-[#f6f1e6] md:min-h-[620px] md:pb-14">
+          <div className="max-w-xl animate-fade-up">
+            <p className="text-[11px] uppercase tracking-[0.34em] text-[#f6f1e6]/70">
+              A class yearbook · demo class
+            </p>
+            <h1 className="mt-3 font-serif text-5xl italic leading-[1.02] md:text-7xl">{book.title}</h1>
             <p className="mt-4 font-serif text-2xl">{book.school}</p>
-            <p className="font-serif text-xl opacity-90">Class of {book.classOf}</p>
-            <p className="mt-4 font-hand text-2xl leading-tight opacity-90">Different paths, same memories.</p>
+            <p className="font-serif text-xl text-[#f6f1e6]/90">Class of {book.classOf}</p>
+            <p className="mt-4 font-hand text-2xl leading-tight text-[#f6f1e6]/90">
+              Different paths, same memories.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <AvatarStack ids={members.slice(0, 5).map((m) => m.id)} extra={book.memberCount - 5} />
-            <span className="text-sm">{book.memberCount} classmates</span>
+            <AvatarStack ids={members.slice(0, 5).map((m) => m.id)} extra={Math.max(members.length - 5, 0)} />
+            <span className="text-sm">{plural(members.length, "classmate")}</span>
             <div className="flex w-full flex-wrap gap-3 sm:ml-auto sm:w-auto">
-              <Button size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => toast("Add a Memory form arrives in the next step (demo).")}>
-                <Camera /> Add a Memory
+              <Button
+                asChild
+                size="lg"
+                className="bg-accent text-accent-foreground hover:bg-accent/90"
+              >
+                <Link to="/classes/$classId/memories/new" params={{ classId: book.id }}>
+                  <Camera /> Add a Memory
+                </Link>
               </Button>
-              <Button size="lg" variant="outline" className="border-overlay-foreground/60 bg-transparent text-overlay-foreground hover:bg-overlay-foreground/10 hover:text-overlay-foreground" onClick={invite}>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-[#f6f1e6]/60 bg-transparent text-[#f6f1e6] hover:bg-[#f6f1e6]/10 hover:text-[#f6f1e6]"
+                onClick={() => setInviteOpen(true)}
+              >
                 <UserPlus /> Invite Classmates
               </Button>
             </div>
           </div>
-        </div>
-        <div className="absolute right-10 top-10 hidden w-44 rotate-6 bg-card p-2 pb-8 shadow-[var(--shadow-photo)] lg:block">
-          <img src={book.chapters[0]?.photos[1] ?? book.cover} alt="School building" className="aspect-square w-full object-cover" loading="lazy" />
-          <p className="mt-2 text-center font-hand text-lg text-ink">Class of {book.classOf} ♡</p>
+        </PageShell>
+        <div className="absolute right-8 top-16 hidden w-40 rotate-6 bg-card p-2 pb-7 shadow-[var(--shadow-photo)] lg:block">
+          <img
+            src={chapters[0]?.photos[1] ?? book.cover}
+            alt="A snapshot from the class book"
+            className="aspect-square w-full object-cover"
+          />
+          <p className="mt-2 text-center font-hand text-base text-ink">Class of {book.classOf} ♡</p>
         </div>
       </section>
 
-      {/* Revisit */}
-      <section className="mx-auto grid max-w-[1440px] gap-10 px-4 py-16 md:px-8 lg:grid-cols-[1.4fr_1fr]">
-        <div>
-          <h2 className="font-serif text-3xl">Recently Added</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Newest uploads first — each stays in the year it happened.</p>
-          <div className="mt-6 grid gap-5 sm:grid-cols-3">
-            {recent.map((m) => (
-              <Link key={m.id} to="/classes/$classId/memories/$memoryId" params={{ classId: book.id, memoryId: m.id }} className="group block">
-                <div className="overflow-hidden">
-                  <img src={m.cover} alt={m.title} loading="lazy" className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                </div>
-                <p className="mt-3 font-serif text-lg leading-snug">{m.title}</p>
-                <p className="text-xs text-muted-foreground">{m.eventDateLabel} · added {new Date(m.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</p>
+      {/* In-page nav */}
+      <div className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur">
+        <PageShell className="flex gap-4 overflow-x-auto py-3 text-[13px] sm:gap-6 sm:text-sm">
+          <a href="#recent" className="shrink-0 text-muted-foreground hover:text-foreground">Recently added</a>
+          <a href="#years" className="shrink-0 text-muted-foreground hover:text-foreground">Our years</a>
+          <Link
+            to="/classes/$classId/classmates"
+            params={{ classId: book.id }}
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            Classmates
+          </Link>
+          <Link to="/letters" className="shrink-0 text-muted-foreground hover:text-foreground">
+            Future letters
+          </Link>
+        </PageShell>
+      </div>
+
+      {!isMember ? (
+        <PageShell className="pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border border-accent/50 bg-accent/10 px-5 py-4">
+            <p className="text-sm">
+              You're viewing this book as a guest. Join with the invite link to add memories and
+              stories.
+            </p>
+            <Button asChild size="sm">
+              <Link to="/join/$token" params={{ token: book.inviteToken }}>
+                Join this class
               </Link>
-            ))}
+            </Button>
           </div>
-        </div>
-        <Link to="/classes/$classId/memories/$memoryId" params={{ classId: book.id, memoryId: revisit.id }} className="group relative block overflow-hidden bg-primary text-primary-foreground">
-          <img src={revisit.cover} alt="" loading="lazy" className="h-64 w-full object-cover opacity-80 transition-opacity group-hover:opacity-100 lg:h-80" />
-          <div className="p-6">
-            <p className="text-xs uppercase tracking-[0.25em] opacity-70">Worth Revisiting</p>
-            <p className="mt-2 font-serif text-2xl">{revisit.title}</p>
-            <p className="mt-1 text-sm opacity-80">{revisit.eventDateLabel} · {revisit.location}</p>
-            <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium">Relive this memory <ArrowRight className="h-4 w-4" /></span>
-          </div>
-        </Link>
-      </section>
+        </PageShell>
+      ) : null}
 
-      {/* Years */}
-      <section className="mx-auto max-w-[1440px] px-4 md:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="font-serif text-4xl md:text-5xl">Our Years Together</h2>
-            <p className="mt-2 text-muted-foreground">A collection of moments, big and small, that made our journey special.</p>
-          </div>
-          <p className="font-hand text-2xl text-accent">Scroll through our story ↓</p>
-        </div>
-        <ol className="mt-12 space-y-16 border-l border-border pl-6 md:pl-10">
-          {book.chapters.map((ch, i) => {
-            const count = memoriesInYear(ch.year).length;
-            return (
-              <li key={ch.year} className="relative grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
-                <span className="absolute -left-[31px] top-4 h-3 w-3 rounded-full bg-primary md:-left-[47px]" />
-                <div>
-                  <p className="font-serif text-5xl">{ch.year}</p>
-                  <p className="mt-2 font-serif text-xl">{ch.title}</p>
-                  <p className="mt-2 text-sm text-muted-foreground">{ch.blurb}</p>
-                  <Button className="mt-5" size="sm" onClick={() => toast(`The ${ch.year} chapter page arrives in the next step.`)}>
-                    Explore this year · {count} {count === 1 ? "memory" : "memories"} <ArrowRight />
-                  </Button>
-                </div>
-                <div className={`grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr] ${i % 2 ? "sm:grid-cols-[1fr_2fr_1fr]" : ""}`}>
-                  {ch.photos.map((src, j) => (
-                    <img
-                      key={j}
-                      src={src}
-                      alt={`${ch.year} memory`}
-                      loading="lazy"
-                      className={`w-full bg-card object-cover p-1.5 shadow-[var(--shadow-photo)] ${j === 0 ? "col-span-2 aspect-[16/10] sm:col-span-1 sm:aspect-auto sm:h-64" : "aspect-square sm:aspect-auto sm:h-64"} ${j % 2 ? "-rotate-1" : "rotate-1"}`}
-                    />
+      {memories.length === 0 ? (
+        <PageShell className="pt-12">
+          <EmptyState
+            icon={<Sparkles className="h-7 w-7" strokeWidth={1.5} />}
+            title="This book is still blank"
+            body="Every yearbook starts with one photo and one paragraph. Add the first memory — a graduation, a trip, an ordinary Tuesday nobody forgot."
+            action={
+              <Button asChild>
+                <Link to="/classes/$classId/memories/new" params={{ classId: book.id }}>
+                  <Camera /> Start your first memory
+                </Link>
+              </Button>
+            }
+          />
+        </PageShell>
+      ) : (
+        <>
+          {/* Revisit */}
+          <PageShell id="recent" className="scroll-mt-32 py-14 md:py-16">
+            <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+              <div>
+                <SectionHead
+                  title="Recently added"
+                  hint="Newest uploads first — each one stays in the year it happened."
+                />
+                <div className="mt-6 grid gap-6 sm:grid-cols-3">
+                  {recent.map((m) => (
+                    <MemoryCard key={m.id} memory={m} showAdded />
                   ))}
-                  <p className="col-span-2 rotate-[-2deg] bg-paper p-4 text-center font-hand text-xl text-ink shadow-[var(--shadow-photo)] sm:col-span-3 sm:ml-auto sm:w-64">
-                    {ch.note} ♡
-                  </p>
                 </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+              </div>
+              {revisit ? (
+                <div>
+                  <SectionHead
+                    title="Worth revisiting"
+                    hint={
+                      anniversaries.length
+                        ? `${monthLong(state.demoNow)} memories, years apart.`
+                        : "The page that started this book."
+                    }
+                  />
+                  <Link
+                    to="/classes/$classId/memories/$memoryId"
+                    params={{ classId: book.id, memoryId: revisit.id }}
+                    className="group mt-6 block overflow-hidden bg-primary text-primary-foreground"
+                  >
+                    <img
+                      src={revisit.cover}
+                      alt=""
+                      className="h-52 w-full object-cover opacity-85 transition-opacity group-hover:opacity-100 lg:h-64"
+                    />
+                    <div className="p-6">
+                      <p className="flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] opacity-70">
+                        <CalendarHeart className="h-3.5 w-3.5" /> Anniversary
+                      </p>
+                      <p className="mt-2 font-serif text-2xl">{revisit.title}</p>
+                      <p className="mt-1 text-sm opacity-80">
+                        {formatDate(revisit.eventDate)}
+                        {revisit.location ? ` · ${revisit.location}` : ""}
+                      </p>
+                      <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium">
+                        Relive this memory <ArrowRight className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          </PageShell>
 
-      {/* Footer entries */}
-      <section className="mx-auto mt-20 grid max-w-[1440px] gap-6 px-4 md:grid-cols-2 md:px-8">
-        <div className="border border-border bg-card p-8">
-          <h3 className="font-serif text-2xl">Classmates</h3>
-          <div className="mt-4"><AvatarStack ids={members.map((m) => m.id)} extra={book.memberCount - members.length} /></div>
-          <p className="mt-4 text-sm text-muted-foreground">Only classmates who joined and chose to be shown appear here.</p>
+          {/* Years */}
+          <PageShell id="years" className="scroll-mt-32 pb-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-3xl md:text-5xl">Our Years Together</h2>
+                <p className="mt-2 max-w-xl text-muted-foreground">
+                  A collection of moments, big and small, that made our journey special.
+                </p>
+              </div>
+              <p className="font-hand text-2xl text-accent">Scroll through our story ↓</p>
+            </div>
+
+            <ol className="mt-12 space-y-16 border-l border-border pl-6 md:pl-10">
+              {chapters.map((ch, i) => {
+                const yearMemories = memoriesOfYear(state, book.id, ch.year);
+                return (
+                  <li key={ch.year} className="relative grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
+                    <span className="absolute -left-[31px] top-4 h-3 w-3 rounded-full bg-primary md:-left-[47px]" />
+                    <div>
+                      <p className="font-serif text-5xl">{ch.year}</p>
+                      <p className="mt-2 font-serif text-xl">{ch.title}</p>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{ch.blurb}</p>
+                      <Button asChild className="mt-5" size="sm">
+                        <Link to="/classes/$classId/years/$year" params={{ classId: book.id, year: String(ch.year) }}>
+                          Explore this year · {plural(yearMemories.length, "memory", "memories")}
+                          <ArrowRight />
+                        </Link>
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {ch.photos.slice(0, 3).map((src, j) => (
+                        <Photo
+                          key={j}
+                          src={src}
+                          alt={`${ch.year} memory`}
+                          rotate={j % 2 ? "1.2deg" : "-1.2deg"}
+                          className={j === 0 ? "col-span-2 sm:col-span-1" : ""}
+                          imgClassName={j === 0 ? "aspect-[16/10] sm:aspect-[4/5]" : "aspect-[4/5]"}
+                        />
+                      ))}
+                      <div className="col-span-2 flex items-end sm:col-span-3">
+                        <HandNote rotate={i % 2 ? "1.4deg" : "-1.6deg"} className="ml-auto">
+                          {ch.note} ♡
+                        </HandNote>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </PageShell>
+        </>
+      )}
+
+      {/* Classmates + letters */}
+      <PageShell className="mt-16 grid gap-6 md:grid-cols-2">
+        <div className="border border-border bg-card p-7">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-serif text-2xl">Classmates</h3>
+            <Users className="h-4 w-4 text-accent" />
+          </div>
+          <div className="mt-4">
+            <AvatarStack ids={members.map((m) => m.id)} />
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Only classmates who joined and chose to be listed appear here — {plural(members.length, "person", "people")} so far.
+          </p>
+          <Button asChild variant="outline" className="mt-4">
+            <Link to="/classes/$classId/classmates" params={{ classId: book.id }}>
+              Open the class directory <ArrowRight />
+            </Link>
+          </Button>
         </div>
-        <div className="bg-paper p-8">
-          <h3 className="font-serif text-2xl">Future Letters</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Write a letter to a classmate that opens years from now.</p>
-          <Button variant="outline" className="mt-4" onClick={() => toast("Future Letters arrive in a later step (demo).")}>Write a letter</Button>
+        <div className="bg-paper p-7">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-serif text-2xl">Future Letters</h3>
+            <Mail className="h-4 w-4 text-accent" />
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Write to a classmate today. The letter stays sealed until the date you choose.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button asChild variant="outline" className="border-ink/25 bg-transparent">
+              <Link to="/letters/new" search={{ classId: book.id }}>
+                Write a letter
+              </Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to="/letters">Open the letter box</Link>
+            </Button>
+          </div>
         </div>
-      </section>
+      </PageShell>
+
+      <PageShell>
+        <DemoNote className="mt-10">
+          Demo build: this class, its photos and its stories are fictional sample content. Anything
+          you add is saved in this browser only.
+        </DemoNote>
+      </PageShell>
+
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">Invite your classmates</DialogTitle>
+            <DialogDescription>
+              Anyone with this link can request to join {book.school} · Class of {book.classOf}.
+              Nothing is public.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="border border-border bg-background p-3">
+            <p className="break-all text-sm">{inviteUrl}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={copyInvite} variant="outline">
+              {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to="/join/$token" params={{ token: book.inviteToken }} onClick={() => setInviteOpen(false)}>
+                Preview the join page
+              </Link>
+            </Button>
+          </div>
+          <DemoNote>
+            Demo: no email is sent. In the real product this link is a signed token with an expiry
+            date, and you can revoke it.
+          </DemoNote>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

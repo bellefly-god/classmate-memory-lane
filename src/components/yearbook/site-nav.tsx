@@ -1,53 +1,202 @@
-import { Link } from "@tanstack/react-router";
-import { Bell, Menu, Search, X } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Bell, Menu, Search, Settings, User, X, LogOut } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { classesOfMember, inboxLetters, isUnlocked, useStore } from "@/lib/store";
+import { formatDate } from "@/lib/format";
 import { MemberAvatar } from "./avatar";
-
-const CLASS_ID = "riverside-2023";
-
-const soon = (label: string) => () => toast(`${label} is coming in the next step of this prototype.`);
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SearchDialog } from "./search-dialog";
 
 export function SiteNav() {
+  const { state, me, actions } = useStore();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const myClasses = classesOfMember(state, me.id);
+  const classId = myClasses[0]?.id ?? "";
+
+  const unread = useMemo(
+    () =>
+      inboxLetters(state, me.id).filter((l) => isUnlocked(l, state.demoNow) && !l.readAt).length,
+    [state, me.id],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const linkCls = "text-sm text-muted-foreground transition-colors hover:text-foreground";
+  const active = { className: "text-foreground font-medium" };
+
   const items = (
     <>
-      <Link to="/" className={linkCls} activeProps={{ className: "text-foreground font-medium" }} activeOptions={{ exact: true }} onClick={() => setOpen(false)}>
+      <Link to="/" className={linkCls} activeProps={active} activeOptions={{ exact: true }} onClick={() => setOpen(false)}>
         Home
       </Link>
-      <Link to="/classes/$classId" params={{ classId: CLASS_ID }} className={linkCls} activeProps={{ className: "text-foreground font-medium" }} onClick={() => setOpen(false)}>
+      <Link to="/classes" className={linkCls} activeProps={active} onClick={() => setOpen(false)}>
         My Classes
       </Link>
-      <Link to="/classes/$classId/memories/$memoryId" params={{ classId: CLASS_ID, memoryId: "last-summer" }} className={linkCls} activeProps={{ className: "text-foreground font-medium" }} onClick={() => setOpen(false)}>
-        Memories
+      {classId ? (
+        <Link
+          to="/classes/$classId"
+          params={{ classId }}
+          className={linkCls}
+          activeProps={active}
+          onClick={() => setOpen(false)}
+        >
+          The Yearbook
+        </Link>
+      ) : null}
+      {classId ? (
+        <Link
+          to="/classes/$classId/classmates"
+          params={{ classId }}
+          className={linkCls}
+          activeProps={active}
+          onClick={() => setOpen(false)}
+        >
+          Classmates
+        </Link>
+      ) : null}
+      <Link to="/letters" className={linkCls} activeProps={active} onClick={() => setOpen(false)}>
+        Future Letters
       </Link>
-      <button className={`${linkCls} text-left`} onClick={soon("Classmates")}>Classmates</button>
-      <button className={`${linkCls} text-left`} onClick={soon("Future Letters")}>Future Letters</button>
     </>
   );
+
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-      <div className="mx-auto grid h-14 max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 md:flex md:px-8">
-        <Link to="/" className="truncate font-hand text-2xl font-bold text-primary">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/92 backdrop-blur">
+      <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-4 px-4 sm:px-6 md:px-8">
+        <Link to="/" className="shrink-0 font-hand text-2xl font-bold leading-none text-primary">
           OurYearbook
         </Link>
-        <nav className="ml-8 hidden items-center gap-7 md:flex">{items}</nav>
-        <div className="ml-auto flex items-center gap-3">
-          <label className="hidden items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm text-muted-foreground lg:flex">
+        <nav className="ml-6 hidden items-center gap-6 md:flex">{items}</nav>
+
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="hidden items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary lg:flex"
+          >
             <Search className="h-4 w-4" />
-            <input placeholder="Search memories, people…" className="w-44 bg-transparent outline-none placeholder:text-muted-foreground" />
-          </label>
-          <button aria-label="Notifications" onClick={soon("Notifications")} className="hidden text-muted-foreground hover:text-foreground sm:block">
-            <Bell className="h-5 w-5" />
+            <span className="w-40 text-left">Search memories…</span>
+            <kbd className="rounded border border-border bg-background px-1 text-[10px]">⌘K</kbd>
           </button>
-          <MemberAvatar id="emma" className="h-8 w-8" />
-          <button aria-label="Menu" className="md:hidden" onClick={() => setOpen((o) => !o)}>
+          <button
+            type="button"
+            aria-label="Search"
+            onClick={() => setSearchOpen(true)}
+            className="text-muted-foreground hover:text-foreground lg:hidden"
+          >
+            <Search className="h-5 w-5" />
+          </button>
+
+          <Link
+            to="/letters"
+            aria-label="Future letters"
+            className="relative text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Bell className="h-5 w-5" />
+            {unread > 0 ? (
+              <span className="absolute -right-0.5 -top-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-accent text-[9px] font-bold text-accent-foreground">
+                {unread}
+              </span>
+            ) : null}
+          </Link>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Your account" className="rounded-full">
+                <MemberAvatar id={me.id} className="h-8 w-8" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="font-normal">
+                <span className="block text-sm font-medium">{me.name}</span>
+                <span className="block text-xs text-muted-foreground">{me.headline}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/members/$memberId" params={{ memberId: me.id }}>
+                  <User className="mr-2 h-4 w-4" /> My profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">
+                  <Settings className="mr-2 h-4 w-4" /> Settings & notifications
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  actions.signOut();
+                  navigate({ to: "/auth" });
+                }}
+              >
+                <LogOut className="mr-2 h-4 w-4" /> Sign out (demo)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <button
+            type="button"
+            aria-label="Menu"
+            aria-expanded={open}
+            className="text-foreground md:hidden"
+            onClick={() => setOpen((o) => !o)}
+          >
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
       </div>
-      {open && <nav className="flex flex-col gap-4 border-t border-border px-4 py-4 md:hidden">{items}</nav>}
+
+      {open ? (
+        <nav className="flex flex-col gap-4 border-t border-border bg-background px-4 py-4 md:hidden">
+          {items}
+          <Link to="/settings" className={linkCls} onClick={() => setOpen(false)}>
+            Settings
+          </Link>
+        </nav>
+      ) : null}
+
+      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </header>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="mt-20 border-t border-border bg-card/50">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between md:px-8">
+        <div>
+          <p className="font-hand text-2xl text-primary">OurYearbook</p>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+            A shared digital yearbook for one class at a time. Demo build — every person, photo and
+            story on this site is fictional sample content.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
+          <Link to="/classes" className="hover:text-foreground">My classes</Link>
+          <Link to="/letters" className="hover:text-foreground">Future letters</Link>
+          <Link to="/settings" className="hover:text-foreground">Settings</Link>
+          <span>Prototype v1.0 · {formatDate("2026-10-30")}</span>
+        </div>
+      </div>
+    </footer>
   );
 }
