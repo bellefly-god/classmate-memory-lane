@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ouryearbook",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2026-10-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".output/public"
+  },
+  "no_bundle": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.mjs", "**/*.js"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ouryearbook-db",
+      "database_id": "548c0b37-76dd-4a3a-8cdd-db2672bcb1a7"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "ouryearbook-media"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

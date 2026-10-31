@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Clock, Flag, Lock, MailOpen, Pencil, PenLine, ShieldOff, Undo2 } from "lucide-react";
+import { Flag, Lock, MailOpen, Pencil, PenLine, ShieldOff, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { DemoNote, EmptyState, Kicker, PageShell, SectionHead } from "@/componen
 import { MemberAvatar } from "@/components/yearbook/avatar";
 import { classById, inboxLetters, isUnlocked, memberById, sentLetters, useStore } from "@/lib/store";
 import { formatDate, humanCountdown, plural } from "@/lib/format";
+import { revealDelay } from "@/lib/reveal";
 import type { FutureLetter } from "@/lib/yearbook-data";
 
 export const Route = createFileRoute("/letters/")({
@@ -39,7 +40,6 @@ function LettersPage() {
   const [draftBody, setDraftBody] = useState("");
   const [draftDate, setDraftDate] = useState("");
   const [draftTell, setDraftTell] = useState(true);
-  const [clock, setClock] = useState(state.demoNow);
 
   const inbox = inboxLetters(state, me.id);
   const sent = sentLetters(state, me.id);
@@ -52,7 +52,7 @@ function LettersPage() {
   };
 
   const startEdit = (letter: FutureLetter) => {
-    setDraftBody(letter.body);
+    setDraftBody(letter.body ?? "");
     setDraftDate(letter.openAt);
     setDraftTell(letter.tellRecipient);
     setEditing(letter);
@@ -97,48 +97,6 @@ function LettersPage() {
           </Button>
         </div>
 
-        {/* Demo clock */}
-        <div className="mt-6 flex flex-wrap items-center gap-3 border border-dashed border-border bg-card/60 px-4 py-3">
-          <Clock className="h-4 w-4 text-accent" />
-          <p className="text-sm">
-            Demo clock: <span className="font-medium">{formatDate(state.demoNow)}</span>
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="date"
-              value={clock}
-              onChange={(e) => setClock(e.target.value)}
-              className="h-8 w-40"
-              aria-label="Simulated date"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (!clock) return;
-                actions.setDemoNow(clock);
-                toast(`Demo clock moved to ${formatDate(clock)}.`);
-              }}
-            >
-              Move the clock
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                actions.setDemoNow("2026-10-30");
-                setClock("2026-10-30");
-                toast("Demo clock reset to Oct 30, 2026.");
-              }}
-            >
-              Reset
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Real emails aren't sent in this prototype; moving the clock only changes the UI.
-          </p>
-        </div>
-
         <section className="mt-12">
           <SectionHead
             title="Waiting for you"
@@ -158,11 +116,16 @@ function LettersPage() {
             />
           ) : (
             <div className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {sealed.map((l) => {
+              {sealed.map((l, i) => {
                 const from = memberById(state, l.fromId);
                 const book = classById(state, l.classId);
                 return (
-                  <article key={l.id} className="relative border border-border bg-card p-6">
+                  <article
+                    key={l.id}
+                    data-reveal
+                    style={revealDelay(i)}
+                    className="relative border border-border bg-card p-6"
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                         <Lock className="h-3 w-3" /> Sealed
@@ -184,14 +147,14 @@ function LettersPage() {
                     <div className="mt-4 flex gap-3 text-xs text-muted-foreground">
                       <button
                         type="button"
-                        onClick={() => toast("Blocked this sender (demo).")}
+                        onClick={() => toast("Blocking a sender isn't wired up yet.")}
                         className="inline-flex items-center gap-1 hover:text-foreground"
                       >
                         <ShieldOff className="h-3 w-3" /> Block
                       </button>
                       <button
                         type="button"
-                        onClick={() => toast("Reported to the class owner (demo).")}
+                        onClick={() => toast("Reporting isn't wired up yet.")}
                         className="inline-flex items-center gap-1 hover:text-foreground"
                       >
                         <Flag className="h-3 w-3" /> Report
@@ -201,10 +164,15 @@ function LettersPage() {
                 );
               })}
 
-              {opened.map((l) => {
+              {opened.map((l, i) => {
                 const from = memberById(state, l.fromId);
                 return (
-                  <article key={l.id} className="relative border border-accent/60 bg-[#fbf7ee] p-6 shadow-[var(--shadow-photo)]">
+                  <article
+                    key={l.id}
+                    data-reveal
+                    style={revealDelay(i)}
+                    className="relative border border-accent/60 bg-[#fbf7ee] p-6 shadow-[var(--shadow-photo)]"
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-2.5 py-0.5 text-[10px] uppercase tracking-[0.14em] text-accent-foreground">
                         <MailOpen className="h-3 w-3" /> Opened
@@ -260,7 +228,7 @@ function LettersPage() {
             />
           ) : (
             <ul className="mt-6 divide-y divide-border border border-border bg-card">
-              {sent.map((l) => {
+              {sent.map((l, i) => {
                 const to = memberById(state, l.toId);
                 const unlocked = isUnlocked(l, state.demoNow);
                 return (
@@ -302,8 +270,8 @@ function LettersPage() {
 
         <DemoNote className="mt-10 max-w-2xl">
           Demo: sealed letters hide their body entirely, exactly as they would in production. Real
-          delivery (email reminders, unlock jobs, unsubscribe logs) is not part of this prototype —
-          move the demo clock above to preview both states.
+          delivery (email reminders, unlock jobs, unsubscribe logs) is not wired up yet —
+          the seeded letters show both states: one already unlocked, three still sealed.
         </DemoNote>
       </PageShell>
 

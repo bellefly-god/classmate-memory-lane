@@ -227,8 +227,8 @@ function MemberProfile() {
             />
           ) : (
             <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleMemories.slice(0, 6).map((m) => (
-                <MemoryCard key={m.id} memory={m} />
+              {visibleMemories.slice(0, 6).map((m, i) => (
+                <MemoryCard key={m.id} memory={m} revealIndex={i} />
               ))}
             </div>
           )}

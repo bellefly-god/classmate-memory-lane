@@ -7,10 +7,25 @@ type Item = {
   id: string;
   name: string;
   file?: File | undefined;
-  src?: string | undefined;
   pct: number;
+  stage: "resize" | "upload";
   error?: string | undefined;
 };
+
+/**
+ * Resizes in the browser, then uploads to Cloudflare R2 through the
+ * `uploadPhotoFn` server function. The form only ever holds the returned
+ * `/media/...` URL, never a multi-megabyte data URL.
+ */
+async function uploadFile(file: File, onProgress: (pct: number) => void): Promise<string> {
+  const dataUrl = await compressImage(file, (pct) => onProgress(Math.round(pct * 0.7)));
+  onProgress(72);
+  const { uploadPhotoFn } = await import("@/lib/api");
+  const result = await uploadPhotoFn({ data: { dataUrl } });
+  if (!result.ok) throw new Error(result.error);
+  onProgress(100);
+  return result.url;
+}
 
 export function PhotoUploader({
   value,
@@ -26,40 +41,16 @@ export function PhotoUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
 
-  const handleFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const room = max - value.length - items.filter((i) => i.src).length;
-    const list = Array.from(files).slice(0, Math.max(room, 0));
-    for (const file of list) {
-      const id = `${file.name}-${Math.random().toString(36).slice(2, 7)}`;
-      setItems((prev) => [...prev, { id, name: file.name, file, pct: 0 }]);
-      try {
-        const src = await compressImage(file, (pct) =>
-          setItems((prev) => prev.map((i) => (i.id === id ? { ...i, pct } : i))),
-        );
-        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, src, pct: 100 } : i)));
-        onChange([...value, src]);
-        setItems((prev) => prev.filter((i) => i.id !== id));
-      } catch (err) {
-        setItems((prev) =>
-          prev.map((i) =>
-            i.id === id ? { ...i, error: err instanceof Error ? err.message : "Upload failed." } : i,
-          ),
-        );
-      }
-    }
-    if (inputRef.current) inputRef.current.value = "";
-  };
-
-  const retry = async (item: Item) => {
+  const run = async (item: Item) => {
     if (!item.file) return;
-    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, error: undefined, pct: 0 } : i)));
     try {
-      const src = await compressImage(item.file, (pct) =>
-        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, pct } : i))),
+      const url = await uploadFile(item.file, (pct) =>
+        setItems((prev) =>
+          prev.map((i) => (i.id === item.id ? { ...i, pct, stage: pct > 70 ? "upload" : "resize" } : i)),
+        ),
       );
-      onChange([...value, src]);
       setItems((prev) => prev.filter((i) => i.id !== item.id));
+      onChange([...value, url]);
     } catch (err) {
       setItems((prev) =>
         prev.map((i) =>
@@ -69,6 +60,22 @@ export function PhotoUploader({
         ),
       );
     }
+  };
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const room = max - value.length - items.filter((i) => !i.error).length;
+    const list = Array.from(files).slice(0, Math.max(room, 0));
+    const queued: Item[] = list.map((file) => ({
+      id: `${file.name}-${Math.random().toString(36).slice(2, 7)}`,
+      name: file.name,
+      file,
+      pct: 0,
+      stage: "resize",
+    }));
+    setItems((prev) => [...prev, ...queued]);
+    for (const item of queued) await run(item);
+    if (inputRef.current) inputRef.current.value = "";
   };
 
   return (
@@ -101,7 +108,14 @@ export function PhotoUploader({
                 <p className="text-[10px] leading-tight text-destructive">{item.error}</p>
                 <button
                   type="button"
-                  onClick={() => retry(item)}
+                  onClick={() => {
+                    setItems((prev) =>
+                      prev.map((i) =>
+                        i.id === item.id ? { ...i, error: undefined, pct: 0 } : i,
+                      ),
+                    );
+                    void run({ ...item, error: undefined });
+                  }}
                   className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary"
                 >
                   <RotateCcw className="h-3 w-3" /> Retry
@@ -116,13 +130,15 @@ export function PhotoUploader({
                     style={{ width: `${item.pct}%` }}
                   />
                 </div>
-                <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">{item.pct}%</p>
+                <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">
+                  {item.stage === "upload" ? "Uploading" : "Resizing"} {item.pct}%
+                </p>
               </>
             )}
           </div>
         ))}
 
-        {value.length + items.filter((i) => i.src).length < max ? (
+        {value.length + items.filter((i) => !i.error).length < max ? (
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -143,7 +159,8 @@ export function PhotoUploader({
         onChange={(e) => handleFiles(e.target.files)}
       />
       <p className="mt-2 text-xs text-muted-foreground">
-        {hint ?? `JPG or PNG, up to ${max} photos. Images are resized in your browser and stored locally.`}
+        {hint ??
+          `JPG or PNG, up to ${max} photos. Resized in your browser, then stored in Cloudflare R2.`}
       </p>
     </div>
   );

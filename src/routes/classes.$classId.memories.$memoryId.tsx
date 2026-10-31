@@ -153,7 +153,7 @@ function MemoryDetail() {
       participantIds: form.participantIds,
     });
     setEditing(false);
-    toast("Memory details updated (demo).");
+    toast("Memory details updated.");
   };
 
   const openWriter = () => {
@@ -161,22 +161,25 @@ function MemoryDetail() {
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
 
-  const submitStory = (e: React.FormEvent) => {
+  const submitStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    actions.addStory(memory.id, draft.trim(), draftPhotos);
+    const text = draft.trim();
+    const photos = draftPhotos;
     setDraft("");
     setDraftPhotos([]);
     setWriting(false);
-    toast("Your side of the story was added. Saved in this browser only.");
+    const ok = await actions.addStory(memory.id, text, photos);
+    if (ok) toast("Your side of the story was added to the class book.");
   };
 
-  const submitComment = (e: React.FormEvent) => {
+  const submitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!comment.trim()) return;
-    actions.addComment(memory.id, comment.trim());
+    const text = comment.trim();
     setComment("");
     setReplyTo(null);
+    await actions.addComment(memory.id, text);
   };
 
   const share = async () => {
@@ -249,7 +252,7 @@ function MemoryDetail() {
           </div>
 
           <div className="mt-auto max-w-3xl animate-fade-up">
-            <p className="text-[11px] uppercase tracking-[0.3em] text-[#f6f1e6]/70">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-[#f6f1e6]/70 sm:text-[11px] sm:tracking-[0.3em]">
               {memory.tags.join(" · ")}
             </p>
             <h1 className="mt-3 font-serif text-4xl leading-[1.05] md:text-6xl">{memory.title}</h1>
@@ -345,7 +348,7 @@ function MemoryDetail() {
                   const author = memberById(state, s.authorId);
                   const isMine = s.authorId === me.id;
                   return (
-                    <div key={s.id}>
+                    <div key={s.id} data-reveal>
                       <article className="grid gap-4 md:grid-cols-[104px_minmax(0,1fr)]">
                         <p className="text-xs text-muted-foreground md:pt-4">{formatDate(s.sharedAt)}</p>
                         <div>
@@ -420,6 +423,19 @@ function MemoryDetail() {
               </div>
             )}
 
+            {!writing ? (
+              <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+                <p className="max-w-md text-sm text-muted-foreground">
+                  {memory.stories.some((s) => s.authorId === me.id)
+                    ? "You've written your part. You can add another paragraph any time."
+                    : "Your version of this day is missing — add it while you still remember."}
+                </p>
+                <Button variant="outline" onClick={openWriter}>
+                  <PenLine /> Add your side of the story
+                </Button>
+              </div>
+            ) : null}
+
             <div ref={formRef} className="scroll-mt-32">
               {writing ? (
                 <form onSubmit={submitStory} className="mt-12 border border-border bg-card p-6">
@@ -439,7 +455,7 @@ function MemoryDetail() {
                       value={draftPhotos}
                       onChange={setDraftPhotos}
                       max={3}
-                      hint="Up to 3 photos from this day. Resized in your browser, saved locally."
+                      hint="Up to 3 photos from this day. Resized in your browser, then uploaded to R2."
                     />
                   </div>
                   <div className="mt-5 flex flex-wrap gap-3">

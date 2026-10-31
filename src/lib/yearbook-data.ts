@@ -4,25 +4,23 @@
 // Two date fields are deliberately kept apart:
 //   eventDate  → when the moment actually happened (chapters + years sort by this)
 //   createdAt  → when the memory was uploaded (the "Recently added" rail sorts by this)
-import classHero from "@/assets/class-hero.jpg";
-import bigsur from "@/assets/bigsur-hero.jpg";
-import graduation from "@/assets/graduation.jpg";
-import study from "@/assets/study.jpg";
-import picnic from "@/assets/picnic.jpg";
-import campfire from "@/assets/campfire.jpg";
-import roadtrip from "@/assets/roadtrip.jpg";
-import school from "@/assets/school.jpg";
+//
+// Photos live in R2 and are served through /media/*. The demo set is uploaded once
+// under the `demo/` prefix, so both the marketing page and the seeded class book
+// point at the same object keys.
 
 export const photos = {
-  classHero,
-  bigsur,
-  graduation,
-  study,
-  picnic,
-  campfire,
-  roadtrip,
-  school,
+  classHero: "/media/demo/class-hero.jpg",
+  bigsur: "/media/demo/bigsur-hero.jpg",
+  graduation: "/media/demo/graduation.jpg",
+  study: "/media/demo/study.jpg",
+  picnic: "/media/demo/picnic.jpg",
+  campfire: "/media/demo/campfire.jpg",
+  roadtrip: "/media/demo/roadtrip.jpg",
+  school: "/media/demo/school.jpg",
 };
+
+const { classHero, bigsur, graduation, study, picnic, campfire, roadtrip, school } = photos;
 
 export type Member = {
   id: string;
@@ -101,12 +99,13 @@ export type FutureLetter = {
   classId: string;
   fromId: string;
   toId: string;
-  body: string;
+  /** Omitted by the API while a letter is still sealed. */
+  body?: string | undefined;
   createdAt: string;
   openAt: string; // unlocks on this date
   tellRecipient: boolean;
-  revokedAt?: string;
-  readAt?: string;
+  revokedAt?: string | undefined;
+  readAt?: string | undefined;
 };
 
 export type NotificationPreference = {

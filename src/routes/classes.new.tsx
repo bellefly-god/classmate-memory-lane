@@ -46,8 +46,9 @@ function CreateClass() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: FormErrors = {};
     if (!school.trim()) next.school = "Add the school name so classmates recognise the book.";
@@ -56,7 +57,8 @@ function CreateClass() {
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    const result = actions.createClass({
+    setSaving(true);
+    const result = await actions.createClass({
       school: school.trim(),
       classOf: year,
       name: className.trim(),
@@ -64,6 +66,8 @@ function CreateClass() {
       privacy,
       cover,
     });
+    setSaving(false);
+    if (!result) return;
     setCreated({ id: result.id, token: result.inviteToken });
     toast("Class created. Invite link ready to share.");
   };
@@ -225,7 +229,7 @@ function CreateClass() {
                   value={coverOptions.some((c) => c.src === cover) ? [] : [cover]}
                   onChange={(next) => setCover(next[next.length - 1] ?? defaultCover)}
                   max={1}
-                  hint="One photo. It is resized in your browser before being saved locally."
+                  hint="One photo. It is resized in your browser, then uploaded to Cloudflare R2."
                 />
               </div>
             </div>
@@ -277,14 +281,14 @@ function CreateClass() {
           </fieldset>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
-            <Button type="submit" size="lg">
-              Create the book <ArrowRight />
+            <Button type="submit" size="lg" disabled={saving}>
+              {saving ? "Creating…" : "Create the book"} <ArrowRight />
             </Button>
             <Button asChild variant="ghost">
               <Link to="/classes">Cancel</Link>
             </Button>
             <p className="text-xs text-muted-foreground">
-              Demo: the class is stored in this browser only.
+              The class book is created for real — your invite link works on any device.
             </p>
           </div>
         </form>

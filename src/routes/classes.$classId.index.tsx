@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { revealDelay } from "@/lib/reveal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -117,12 +118,12 @@ function ClassHome() {
         <img
           src={book.cover}
           alt={`${book.school} class photo`}
-          className="absolute inset-0 -z-10 h-full w-full object-cover"
+          className="cover-drift absolute inset-0 -z-10 h-full w-full object-cover"
         />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#11170e]/85 via-[#11170e]/45 to-[#11170e]/5" />
         <PageShell className="flex min-h-[520px] flex-col justify-end gap-6 pb-10 pt-16 text-[#f6f1e6] md:min-h-[620px] md:pb-14">
           <div className="max-w-xl animate-fade-up">
-            <p className="text-[11px] uppercase tracking-[0.34em] text-[#f6f1e6]/70">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-[#f6f1e6]/70 sm:text-[11px] sm:tracking-[0.34em]">
               A class yearbook · demo class
             </p>
             <h1 className="mt-3 font-serif text-5xl italic leading-[1.02] md:text-7xl">{book.title}</h1>
@@ -226,8 +227,8 @@ function ClassHome() {
                   hint="Newest uploads first — each one stays in the year it happened."
                 />
                 <div className="mt-6 grid gap-6 sm:grid-cols-3">
-                  {recent.map((m) => (
-                    <MemoryCard key={m.id} memory={m} showAdded />
+                  {recent.map((m, i) => (
+                    <MemoryCard key={m.id} memory={m} showAdded revealIndex={i} />
                   ))}
                 </div>
               </div>
@@ -287,7 +288,11 @@ function ClassHome() {
               {chapters.map((ch, i) => {
                 const yearMemories = memoriesOfYear(state, book.id, ch.year);
                 return (
-                  <li key={ch.year} className="relative grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
+                  <li
+                    key={ch.year}
+                    data-reveal
+                    className="relative grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]"
+                  >
                     <span className="absolute -left-[31px] top-4 h-3 w-3 rounded-full bg-primary md:-left-[47px]" />
                     <div>
                       <p className="font-serif text-5xl">{ch.year}</p>
@@ -309,6 +314,7 @@ function ClassHome() {
                           rotate={j % 2 ? "1.2deg" : "-1.2deg"}
                           className={j === 0 ? "col-span-2 sm:col-span-1" : ""}
                           imgClassName={j === 0 ? "aspect-[16/10] sm:aspect-[4/5]" : "aspect-[4/5]"}
+                          revealDelayMs={j * 90}
                         />
                       ))}
                       <div className="col-span-2 flex items-end sm:col-span-3">
@@ -327,7 +333,7 @@ function ClassHome() {
 
       {/* Classmates + letters */}
       <PageShell className="mt-16 grid gap-6 md:grid-cols-2">
-        <div className="border border-border bg-card p-7">
+        <div className="border border-border bg-card p-7" data-reveal>
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-serif text-2xl">Classmates</h3>
             <Users className="h-4 w-4 text-accent" />
@@ -344,7 +350,7 @@ function ClassHome() {
             </Link>
           </Button>
         </div>
-        <div className="bg-paper p-7">
+        <div className="bg-paper p-7" data-reveal style={revealDelay(1)}>
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-serif text-2xl">Future Letters</h3>
             <Mail className="h-4 w-4 text-accent" />
@@ -367,8 +373,8 @@ function ClassHome() {
 
       <PageShell>
         <DemoNote className="mt-10">
-          Demo build: this class, its photos and its stories are fictional sample content. Anything
-          you add is saved in this browser only.
+          The people and photos in this sample class are fictional. Anything you add is saved to
+          the class book itself, so every classmate sees it.
         </DemoNote>
       </PageShell>
 

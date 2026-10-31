@@ -57,6 +57,7 @@ function NewLetter() {
   const [openAt, setOpenAt] = useState(inYears(5));
   const [tellRecipient, setTellRecipient] = useState(true);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [saving, setSaving] = useState(false);
 
   if (myClasses.length === 0) {
     return (
@@ -76,7 +77,7 @@ function NewLetter() {
     );
   }
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: FormErrors = {};
     if (!toId) next.to = "Choose who this letter is for.";
@@ -86,13 +87,16 @@ function NewLetter() {
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    actions.createLetter({
+    setSaving(true);
+    const id = await actions.createLetter({
       classId,
       toId,
       body: body.trim(),
       openAt,
       tellRecipient,
     });
+    setSaving(false);
+    if (!id) return;
     toast("Letter sealed. It will open on the date you chose.");
     navigate({ to: "/letters" });
   };
@@ -218,7 +222,7 @@ function NewLetter() {
               Tell {recipient ? recipient.name.split(" ")[0] : "them"} a letter is waiting
               <span className="mt-0.5 block text-xs text-muted-foreground">
                 They'll see a sealed envelope and the opening date — never the text. No email is
-                sent in this prototype.
+                sent yet.
               </span>
             </span>
           </label>
@@ -236,8 +240,8 @@ function NewLetter() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
-            <Button type="submit" size="lg">
-              <Send /> Seal and send
+            <Button type="submit" size="lg" disabled={saving}>
+              <Send /> {saving ? "Sealing…" : "Seal and send"}
             </Button>
             <Button asChild variant="ghost">
               <Link to="/letters">Cancel</Link>
@@ -245,8 +249,8 @@ function NewLetter() {
           </div>
 
           <DemoNote>
-            Demo: the letter is stored in this browser. You can withdraw it from the letter box until
-            it unlocks; after that it belongs to the recipient.
+            The letter is stored sealed and the text never leaves the server until it unlocks. You
+            can withdraw it from the letter box until then; after that it belongs to the recipient.
           </DemoNote>
         </form>
 

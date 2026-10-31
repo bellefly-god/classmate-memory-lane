@@ -1,5 +1,5 @@
-/** Client-side image helpers for the prototype: no upload server, so files are
- *  read locally, downscaled and stored as compressed data URLs. */
+/** Client-side image helpers: files are read locally, downscaled and re-encoded
+ *  in the browser, then handed to `uploadPhotoFn` which writes them to R2. */
 
 const MAX_BYTES = 900_000;
 

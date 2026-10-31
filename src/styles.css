@@ -142,6 +142,58 @@
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/*                                                                     */
+/* Two moves only, both layout-neutral:                                */
+/*   1. an editorial scroll reveal (opacity + 18px rise, one-shot)      */
+/*   2. a slow drift on the full-bleed cover photos                     */
+/* Everything else is feedback (hover scale, existing fade-up).        */
+/* ------------------------------------------------------------------ */
+
+/* The cover photo breathes. 24s is deliberately slower than reading
+   speed — it should register as "alive", never as movement. */
+@keyframes cover-drift {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.06) translate3d(0, -1.5%, 0); }
+}
+
+@layer components {
+  .cover-drift {
+    animation: cover-drift 26s ease-in-out infinite alternate;
+    transform-origin: 50% 45%;
+    will-change: transform;
+  }
+
+  /* A photo print that lifts a hair under the cursor. */
+  .photo-print img {
+    transition: transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .photo-print:hover img {
+    transform: scale(1.02);
+  }
+}
+
+/*
+ * Hidden start state is declared only when motion is welcome, so a
+ * reduced-motion visitor (or a browser without IntersectionObserver)
+ * always gets the finished page — never a blank one.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal].will-animate {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  [data-reveal].will-animate.is-visible {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 560ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+}
+
 /* Faint photographic grain, used on placeholder portraits and paper surfaces. */
 @layer components {
   .photo-grain {

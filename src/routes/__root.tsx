@@ -15,6 +15,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteFooter, SiteNav } from "@/components/yearbook/site-nav";
 import { Toaster } from "@/components/ui/sonner";
 import { StoreProvider } from "@/lib/store";
+import { useScrollReveal } from "@/lib/reveal";
+import type { Bootstrap } from "@/lib/api-types";
 
 function NotFoundComponent() {
   return (
@@ -77,6 +79,22 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  /**
+   * The whole app reads from one D1 snapshot, so it is fetched once for the
+   * shell and handed to the store as its initial state. This keeps the first
+   * paint identical on the server and the client (no demo-data flash), and it
+   * degrades to the bundled seed when the bindings are unavailable.
+   */
+  loader: async (): Promise<Bootstrap | null> => {
+    try {
+      const { fetchBootstrap } = await import("@/lib/api");
+      return await fetchBootstrap();
+    } catch (error) {
+      console.warn("[ouryearbook] D1 unavailable, falling back to bundled demo data", error);
+      return null;
+    }
+  },
+  staleTime: Number.POSITIVE_INFINITY,
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -125,10 +143,12 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const initial = Route.useLoaderData();
+  useScrollReveal();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StoreProvider>
+      <StoreProvider initial={initial}>
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground"

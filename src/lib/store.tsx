@@ -4,9 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 import {
   DEMO_CLASS_ID,
   seedState,
@@ -18,9 +20,8 @@ import {
   type NotificationPreference,
   type StoreState,
 } from "./yearbook-data";
-import { monthOf, todayIso, yearOf } from "./format";
-
-const STORAGE_KEY = "ouryearbook.state.v3";
+import type { Bootstrap } from "./api-types";
+import { monthOf, todayIso } from "./format";
 
 /* ------------------------------------------------------------------ */
 /* selectors                                                           */
@@ -59,7 +60,10 @@ export const yearsOfClass = (s: StoreState, classId: string): number[] => {
   return [...years].sort((a, b) => b - a);
 };
 
-export const chaptersOfClass = (s: StoreState, classId: string): {
+export const chaptersOfClass = (
+  s: StoreState,
+  classId: string,
+): {
   year: number;
   title: string;
   blurb: string;
@@ -117,7 +121,9 @@ export const relatedMemories = (s: StoreState, memory: Memory, limit = 3): Memor
 
 export const memoriesForMember = (s: StoreState, memberId: string): Memory[] =>
   s.memories
-    .filter((m) => m.participantIds.includes(memberId) || m.stories.some((st) => st.authorId === memberId))
+    .filter(
+      (m) => m.participantIds.includes(memberId) || m.stories.some((st) => st.authorId === memberId),
+    )
     .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
 
 export const storyCount = (m: Memory) => m.stories.length;
@@ -136,6 +142,30 @@ export const sentLetters = (s: StoreState, memberId: string) =>
   s.letters
     .filter((l) => l.fromId === memberId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/* ------------------------------------------------------------------ */
+/* bootstrap → state                                                   */
+/* ------------------------------------------------------------------ */
+
+function toState(b: Bootstrap): StoreState {
+  return {
+    version: seedState.version,
+    signedIn: b.signedIn,
+    currentUserId: b.currentUserId,
+    demoNow: todayIso(),
+    members: b.members,
+    classes: b.classes,
+    memberships: b.memberships,
+    memories: b.memories,
+    letters: b.letters,
+    prefs: b.prefs,
+  };
+}
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong. Please try again.";
+
+type MutationResult = { ok: true } | { ok: false; error: string };
 
 /* ------------------------------------------------------------------ */
 /* actions                                                             */
@@ -157,14 +187,16 @@ export type NewMemoryInput = {
 type Ctx = {
   state: StoreState;
   hydrated: boolean;
+  /** True once the server has answered at least once. */
+  online: boolean;
   me: Member;
   actions: {
-    signIn: (email: string, name?: string) => void;
-    signOut: () => void;
-    addStory: (memoryId: string, text: string, photoSrcs: string[]) => void;
-    addComment: (memoryId: string, text: string) => void;
-    deleteComment: (memoryId: string, commentId: string) => void;
-    createMemory: (input: NewMemoryInput) => string;
+    signIn: (email: string, name?: string) => Promise<boolean>;
+    signOut: () => Promise<void>;
+    addStory: (memoryId: string, text: string, photoSrcs: string[]) => Promise<boolean>;
+    addComment: (memoryId: string, text: string) => Promise<boolean>;
+    deleteComment: (memoryId: string, commentId: string) => Promise<void>;
+    createMemory: (input: NewMemoryInput) => Promise<string | null>;
     updateMemory: (
       memoryId: string,
       patch: {
@@ -175,11 +207,11 @@ type Ctx = {
         tags: string[];
         participantIds: string[];
       },
-    ) => void;
+    ) => Promise<void>;
     updateLetter: (
       id: string,
       patch: { body: string; openAt: string; tellRecipient: boolean },
-    ) => void;
+    ) => Promise<void>;
     createClass: (input: {
       school: string;
       classOf: number;
@@ -187,8 +219,8 @@ type Ctx = {
       title: string;
       privacy: ClassSpace["privacy"];
       cover: string;
-    }) => { id: string; inviteToken: string };
-    joinClass: (token: string) => string | undefined;
+    }) => Promise<{ id: string; inviteToken: string } | null>;
+    joinClass: (token: string) => Promise<string | undefined>;
     updateProfile: (patch: Partial<Member>) => void;
     createLetter: (input: {
       classId: string;
@@ -196,299 +228,268 @@ type Ctx = {
       body: string;
       openAt: string;
       tellRecipient: boolean;
-    }) => string;
-    revokeLetter: (id: string) => void;
-    markLetterRead: (id: string) => void;
+    }) => Promise<string | null>;
+    revokeLetter: (id: string) => Promise<void>;
+    markLetterRead: (id: string) => Promise<void>;
     updatePrefs: (patch: Partial<NotificationPreference>) => void;
-    setDemoNow: (iso: string) => void;
-    resetDemo: () => void;
+    /** Pulls the latest snapshot from D1 — used after mutations and on reconnect. */
+    refresh: () => Promise<void>;
   };
 };
 
 const StoreContext = createContext<Ctx | null>(null);
 
-const uid = (prefix: string) =>
-  `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<StoreState>(seedState);
-  const [hydrated, setHydrated] = useState(false);
+export function StoreProvider({
+  initial,
+  children,
+}: {
+  initial?: Bootstrap | null | undefined;
+  children: ReactNode;
+}) {
+  const [state, setState] = useState<StoreState>(() => (initial ? toState(initial) : seedState));
+  const [hydrated, setHydrated] = useState(Boolean(initial));
+  const [online, setOnline] = useState(Boolean(initial));
+  const mounted = useRef(true);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const refresh = useCallback(async () => {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StoreState;
-        if (parsed && parsed.version === seedState.version) {
-          setState({ ...seedState, ...parsed });
-        }
-      }
+      const { fetchBootstrap } = await import("@/lib/api");
+      const next = await fetchBootstrap();
+      if (!mounted.current) return;
+      setState(toState(next));
+      setOnline(true);
     } catch {
-      /* corrupted storage — fall back to the seed */
+      if (mounted.current) setOnline(false);
+    } finally {
+      if (mounted.current) setHydrated(true);
     }
-    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      /* storage full or blocked — the prototype keeps working in memory */
-    }
-  }, [state, hydrated]);
+    if (initial) return;
+    void refresh();
+  }, [initial, refresh]);
 
-  const patch = useCallback((fn: (s: StoreState) => StoreState) => setState((s) => fn(s)), []);
+  /** Runs a server mutation, then reconciles with the database snapshot. */
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>, options?: { quiet?: boolean }): Promise<T | null> => {
+      try {
+        const result = await fn();
+        await refresh();
+        const failure = result as unknown as MutationResult | null;
+        if (failure && typeof failure === "object" && "ok" in failure && failure.ok === false) {
+          if (!options?.quiet) toast.error(failure.error);
+          return null;
+        }
+        return result;
+      } catch (error) {
+        if (!options?.quiet) toast.error(message(error));
+        return null;
+      }
+    },
+    [refresh],
+  );
 
-  const actions = useMemo<Ctx["actions"]>(
-    () => ({
-      signIn: (email, name) =>
-        patch((s) => {
-          const existing = s.members.find((m) => m.id === s.currentUserId);
-          const label = name?.trim() || existing?.name || email.split("@")[0] || "Classmate";
-          return {
-            ...s,
-            signedIn: true,
-            members: s.members.map((m) =>
-              m.id === s.currentUserId ? { ...m, name: label } : m,
-            ),
-          };
-        }),
-      signOut: () => patch((s) => ({ ...s, signedIn: false })),
-      addStory: (memoryId, text, photoSrcs) =>
-        patch((s) => ({
-          ...s,
-          memories: s.memories.map((m) =>
-            m.id === memoryId
-              ? {
-                  ...m,
-                  updatedAt: s.demoNow,
-                  stories: [
-                    ...m.stories,
-                    {
-                      id: uid("story"),
-                      authorId: s.currentUserId,
-                      sharedAt: s.demoNow,
-                      text,
-                      photos: photoSrcs.map((src) => ({
-                        src,
-                        alt: "Photo added with this story",
-                      })),
-                    },
-                  ],
-                }
-              : m,
-          ),
-        })),
-      addComment: (memoryId, text) =>
-        patch((s) => ({
-          ...s,
-          memories: s.memories.map((m) =>
-            m.id === memoryId
-              ? {
-                  ...m,
-                  comments: [
-                    ...m.comments,
-                    { id: uid("comment"), authorId: s.currentUserId, at: s.demoNow, text },
-                  ],
-                }
-              : m,
-          ),
-        })),
-      deleteComment: (memoryId, commentId) =>
-        patch((s) => ({
-          ...s,
-          memories: s.memories.map((m) =>
-            m.id === memoryId
-              ? { ...m, comments: m.comments.filter((c) => c.id !== commentId) }
-              : m,
-          ),
-        })),
-      createMemory: (input) => {
-        const id = uid("memory");
-        patch((s) => {
-          const stories = input.story?.trim()
-            ? [
-                {
-                  id: uid("story"),
-                  authorId: s.currentUserId,
-                  sharedAt: s.demoNow,
-                  text: input.story.trim(),
-                  photos: (input.photoSrcs ?? []).map((src) => ({
-                    src,
-                    alt: "Photo added with this memory",
-                  })),
-                },
-              ]
-            : [];
-          const memory: Memory = {
-            id,
-            classId: input.classId,
-            title: input.title,
-            eventDate: input.eventDate,
-            eventDateEnd: input.eventDateEnd || undefined,
-            createdAt: s.demoNow,
-            createdBy: s.currentUserId,
-            year: yearOf(input.eventDate),
-            location: input.location || undefined,
-            cover: input.photoSrcs?.[0] ?? "",
-            tags: input.tags,
-            participantIds: input.participantIds,
-            quote: input.quote,
-            stories,
-            comments: [],
-          };
-          return { ...s, memories: [...s.memories, memory] };
+  const profileTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const actions = useMemo<Ctx["actions"]>(() => {
+    const flushProfile = (patch: Record<string, unknown>) => {
+      if (profileTimer.current) clearTimeout(profileTimer.current);
+      profileTimer.current = setTimeout(() => {
+        void run(async () => {
+          const { updateProfileFn } = await import("@/lib/api");
+          return updateProfileFn({ data: patch });
         });
-        return id;
-      },
-      updateMemory: (memoryId, next) =>
-        patch((s) => ({
-          ...s,
-          memories: s.memories.map((m) =>
-            m.id === memoryId
-              ? {
-                  ...m,
-                  ...next,
-                  eventDateEnd: next.eventDateEnd || undefined,
-                  location: next.location || undefined,
-                  year: yearOf(next.eventDate),
-                  updatedAt: s.demoNow,
-                }
-              : m,
-          ),
-        })),
-      updateLetter: (id, next) =>
-        patch((s) => ({
-          ...s,
-          letters: s.letters.map((l) =>
-            l.id === id && l.fromId === s.currentUserId && !l.revokedAt
-              ? { ...l, ...next }
-              : l,
-          ),
-        })),
-      createClass: (input) => {
-        const id = uid("class");
-        const inviteToken = uid("invite");
-        patch((s) => {
-          const space: ClassSpace = {
-            id,
-            title: input.title || `${input.school} · Class of ${input.classOf}`,
-            school: input.school,
-            classOf: input.classOf,
-            cover: input.cover,
-            privacy: input.privacy,
-            inviteToken,
-            createdBy: s.currentUserId,
-            createdAt: todayIso(),
-            chapters: [],
-          };
-          const membership: Membership = {
-            id: uid("ms"),
-            classId: id,
-            memberId: s.currentUserId,
-            joinedAt: todayIso(),
-            role: "owner",
-          };
-          return {
-            ...s,
-            classes: [...s.classes, space],
-            memberships: [...s.memberships, membership],
-          };
+      }, 550);
+    };
+
+    const flushPrefs = (patch: Partial<NotificationPreference>) => {
+      if (prefsTimer.current) clearTimeout(prefsTimer.current);
+      prefsTimer.current = setTimeout(() => {
+        void run(async () => {
+          const { updatePrefsFn } = await import("@/lib/api");
+          return updatePrefsFn({ data: patch });
         });
-        return { id, inviteToken };
+      }, 400);
+    };
+
+    return {
+      refresh,
+
+      signIn: async (email, name) => {
+        const result = await run(async () => {
+          const { signInFn } = await import("@/lib/api");
+          return signInFn({ data: name ? { email, name } : { email } });
+        });
+        return Boolean(result);
       },
-      joinClass: (token) => {
-        const norm = token.trim().split("/").filter(Boolean).pop() ?? "";
-        const found = state.classes.find(
-          (c) => c.inviteToken === norm || c.id === norm || norm.includes(c.id),
-        );
-        if (!found) return undefined;
-        patch((s) => {
-          if (s.memberships.some((m) => m.classId === found.id && m.memberId === s.currentUserId))
-            return s;
-          return {
-            ...s,
-            memberships: [
-              ...s.memberships,
-              {
-                id: uid("ms"),
-                classId: found.id,
-                memberId: s.currentUserId,
-                joinedAt: todayIso(),
-                role: "member",
+
+      signOut: async () => {
+        await run(async () => {
+          const { signOutFn } = await import("@/lib/api");
+          return signOutFn();
+        });
+      },
+
+      addStory: async (memoryId, text, photoSrcs) => {
+        const result = await run(async () => {
+          const { addStoryFn } = await import("@/lib/api");
+          return addStoryFn({ data: { memoryId, text, photos: photoSrcs } });
+        });
+        return Boolean(result);
+      },
+
+      addComment: async (memoryId, text) => {
+        const result = await run(async () => {
+          const { addCommentFn } = await import("@/lib/api");
+          return addCommentFn({ data: { memoryId, text } });
+        });
+        return Boolean(result);
+      },
+
+      deleteComment: async (memoryId, commentId) => {
+        await run(async () => {
+          const { deleteCommentFn } = await import("@/lib/api");
+          return deleteCommentFn({ data: { commentId } });
+        });
+      },
+
+      createMemory: async (input) => {
+        const result = await run(async () => {
+          const { createMemoryFn } = await import("@/lib/api");
+          return createMemoryFn({
+            data: {
+              classId: input.classId,
+              title: input.title,
+              eventDate: input.eventDate,
+              eventDateEnd: input.eventDateEnd ?? null,
+              location: input.location ?? null,
+              tags: input.tags,
+              participantIds: input.participantIds,
+              story: input.story ?? null,
+              photos: input.photoSrcs ?? null,
+              quote: input.quote ?? null,
+            },
+          });
+        });
+        return result && "id" in result ? result.id : null;
+      },
+
+      updateMemory: async (memoryId, patch) => {
+        await run(async () => {
+          const { updateMemoryFn } = await import("@/lib/api");
+          return updateMemoryFn({
+            data: {
+              memoryId,
+              patch: {
+                title: patch.title,
+                eventDate: patch.eventDate,
+                eventDateEnd: patch.eventDateEnd ?? null,
+                location: patch.location ?? null,
+                tags: patch.tags,
+                participantIds: patch.participantIds,
               },
-            ],
-          };
+            },
+          });
         });
-        return found.id;
       },
-      updateProfile: (patchMember) =>
-        patch((s) => ({
+
+      updateLetter: async (id, patch) => {
+        await run(async () => {
+          const { updateLetterFn } = await import("@/lib/api");
+          return updateLetterFn({ data: { id, ...patch } });
+        });
+      },
+
+      createClass: async (input) => {
+        const result = await run(async () => {
+          const { createClassFn } = await import("@/lib/api");
+          return createClassFn({
+            data: {
+              school: input.school,
+              classOf: input.classOf,
+              name: input.name || null,
+              title: input.title,
+              privacy: input.privacy,
+              cover: input.cover,
+            },
+          });
+        });
+        return result && "id" in result ? { id: result.id, inviteToken: result.inviteToken } : null;
+      },
+
+      joinClass: async (token) => {
+        const result = await run(async () => {
+          const { joinClassFn } = await import("@/lib/api");
+          return joinClassFn({ data: { token } });
+        });
+        return result && "id" in result ? result.id : undefined;
+      },
+
+      updateProfile: (patchMember) => {
+        // Optimistic: the settings fields are controlled by this state.
+        setState((s) => ({
           ...s,
-          members: s.members.map((m) =>
-            m.id === s.currentUserId ? { ...m, ...patchMember } : m,
-          ),
+          members: s.members.map((m) => (m.id === s.currentUserId ? { ...m, ...patchMember } : m)),
           prefs:
             patchMember.showInDirectory === undefined
               ? s.prefs
               : { ...s.prefs, showInDirectory: patchMember.showInDirectory },
-        })),
-      createLetter: (input) => {
-        const id = uid("letter");
-        patch((s) => ({
-          ...s,
-          letters: [
-            ...s.letters,
-            {
-              id,
-              classId: input.classId,
-              fromId: s.currentUserId,
-              toId: input.toId,
-              body: input.body,
-              createdAt: s.demoNow,
-              openAt: input.openAt,
-              tellRecipient: input.tellRecipient,
-            },
-          ],
         }));
-        return id;
+        const payload: Record<string, unknown> = {};
+        if (patchMember.name !== undefined) payload["name"] = patchMember.name;
+        if (patchMember.bio !== undefined) payload["bio"] = patchMember.bio;
+        if (patchMember.city !== undefined) payload["city"] = patchMember.city;
+        if (patchMember.showInDirectory !== undefined)
+          payload["showInDirectory"] = patchMember.showInDirectory;
+        if (Object.keys(payload).length) flushProfile(payload);
       },
-      revokeLetter: (id) =>
-        patch((s) => ({
-          ...s,
-          letters: s.letters.map((l) =>
-            l.id === id && l.fromId === s.currentUserId
-              ? { ...l, revokedAt: s.demoNow }
-              : l,
-          ),
-        })),
-      markLetterRead: (id) =>
-        patch((s) => ({
-          ...s,
-          letters: s.letters.map((l) =>
-            l.id === id && l.toId === s.currentUserId ? { ...l, readAt: s.demoNow } : l,
-          ),
-        })),
-      updatePrefs: (p) => patch((s) => ({ ...s, prefs: { ...s.prefs, ...p } })),
-      setDemoNow: (iso) => patch((s) => ({ ...s, demoNow: iso })),
-      resetDemo: () => {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch {
-          /* ignore */
-        }
-        setState(seedState);
+
+      createLetter: async (input) => {
+        const result = await run(async () => {
+          const { createLetterFn } = await import("@/lib/api");
+          return createLetterFn({ data: input });
+        });
+        return result && "id" in result ? result.id : null;
       },
-    }),
-    [patch, state.classes],
-  );
+
+      revokeLetter: async (id) => {
+        await run(async () => {
+          const { revokeLetterFn } = await import("@/lib/api");
+          return revokeLetterFn({ data: { id } });
+        });
+      },
+
+      markLetterRead: async (id) => {
+        await run(
+          async () => {
+            const { markLetterReadFn } = await import("@/lib/api");
+            return markLetterReadFn({ data: { id } });
+          },
+          { quiet: true },
+        );
+      },
+
+      updatePrefs: (patch) => {
+        setState((s) => ({ ...s, prefs: { ...s.prefs, ...patch } }));
+        flushPrefs(patch);
+      },
+    };
+  }, [refresh, run]);
 
   const me = memberById(state, state.currentUserId) ?? state.members[0] ?? seedState.members[0]!;
 
   const value = useMemo<Ctx>(
-    () => ({ state, hydrated, me, actions }),
-    [state, hydrated, me, actions],
+    () => ({ state, hydrated, online, me, actions }),
+    [state, hydrated, online, me, actions],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

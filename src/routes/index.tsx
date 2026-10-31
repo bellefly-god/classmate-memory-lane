@@ -6,6 +6,7 @@ import { Kicker, PageShell, Photo, Tag } from "@/components/yearbook/ui";
 import { classById, membersOfClass, recentlyAdded, useStore, DEMO_CLASS_ID } from "@/lib/store";
 import { formatDate } from "@/lib/format";
 import { photos } from "@/lib/yearbook-data";
+import { revealDelay } from "@/lib/reveal";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -60,13 +61,13 @@ function Home() {
           <img
             src={photos.classHero}
             alt="Classmates watching the sunset together"
-            className="h-full w-full object-cover"
+            className="cover-drift h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#12180f]/85 via-[#12180f]/55 to-[#12180f]/10" />
         </div>
         <PageShell className="flex min-h-[600px] flex-col justify-center py-16 text-[#f6f1e6] md:min-h-[680px]">
           <div className="max-w-3xl animate-fade-up">
-            <p className="text-[11px] uppercase tracking-[0.36em] text-[#f6f1e6]/70">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[#f6f1e6]/70 sm:text-[11px] sm:tracking-[0.36em]">
               Belonging · Storytelling · Revisit
             </p>
             <h1 className="mt-5 font-serif text-4xl italic leading-[1.05] sm:text-5xl md:text-6xl">
@@ -129,6 +130,8 @@ function Home() {
               to="/classes/$classId/memories/$memoryId"
               params={{ classId: m.classId, memoryId: m.id }}
               className="group block"
+              data-reveal
+              style={revealDelay(i)}
             >
               <div className={i === 1 ? "md:mt-10" : ""}>
                 <Photo
@@ -156,8 +159,8 @@ function Home() {
       {/* Values */}
       <section className="border-y border-border bg-card/60">
         <PageShell className="grid gap-10 py-16 md:grid-cols-3 md:py-20">
-          {values.map((v) => (
-            <div key={v.title}>
+          {values.map((v, i) => (
+            <div key={v.title} data-reveal style={revealDelay(i)}>
               <v.icon className="h-6 w-6 text-accent" strokeWidth={1.5} />
               <h3 className="mt-4 font-serif text-2xl">{v.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{v.body}</p>
@@ -169,7 +172,7 @@ function Home() {
       {/* How it works */}
       <PageShell className="py-16 md:py-24">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-          <div>
+          <div data-reveal>
             <Kicker>How a book gets written</Kicker>
             <h2 className="mt-2 font-serif text-3xl leading-tight md:text-4xl">
               Start with a class. Add one memory. Then let everyone else in.
@@ -201,7 +204,7 @@ function Home() {
               ))}
             </ol>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4" data-reveal style={revealDelay(1)}>
             <Photo src={photos.graduation} alt="Graduates throwing caps" rotate="-1.5deg" imgClassName="aspect-[4/5]" />
             <Photo
               src={photos.bigsur}
@@ -220,7 +223,7 @@ function Home() {
                 to="/auth"
                 className="text-sm font-medium text-primary underline underline-offset-4"
               >
-                Sign in to a demo account →
+                Sign in to your class book →
               </Link>
             </div>
           </div>

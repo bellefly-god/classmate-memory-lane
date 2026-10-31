@@ -15,7 +15,7 @@ export const Route = createFileRoute("/auth")({
       { title: "Sign in | OurYearbook" },
       {
         name: "description",
-        content: "Sign in to your class yearbook. This prototype uses a demo account only.",
+        content: "Sign in to your class yearbook. No password yet — your account is keyed to your email address.",
       },
     ],
   }),
@@ -29,16 +29,20 @@ function AuthPage() {
   const [email, setEmail] = useState("alex@riverside.demo");
   const [name, setName] = useState(me.name);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
     setError("");
-    actions.signIn(email.trim(), mode === "signup" ? name : undefined);
-    toast(mode === "signup" ? "Demo account created in this browser." : "Signed in (demo).");
+    setBusy(true);
+    const ok = await actions.signIn(email.trim(), mode === "signup" ? name : undefined);
+    setBusy(false);
+    if (!ok) return;
+    toast(mode === "signup" ? "Account ready. Welcome in." : "Signed in. Welcome back.");
     navigate({ to: "/classes" });
   };
 
@@ -48,7 +52,7 @@ function AuthPage() {
         <img
           src={photos.study}
           alt="Classmates studying together"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="cover-drift absolute inset-0 h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#12180f]/85 via-[#12180f]/35 to-transparent" />
         <div className="relative flex h-full flex-col justify-end p-12 text-[#f6f1e6]">
@@ -69,8 +73,8 @@ function AuthPage() {
             {mode === "signin" ? "Welcome back to the book." : "Start a new book."}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            This is a front-end prototype: there is no password, no email is sent, and the account
-            lives only in this browser.
+            There is no password yet: your email address identifies your account, and everything you
+            add is saved to the class book in Cloudflare D1.
           </p>
 
           <div className="mt-6 inline-flex rounded-full border border-border p-1 text-sm">
@@ -119,8 +123,8 @@ function AuthPage() {
                 </p>
               ) : null}
             </div>
-            <Button type="submit" size="lg" className="w-full">
-              {mode === "signin" ? "Continue" : "Create demo account"} <ArrowRight />
+            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+              {busy ? "One moment…" : mode === "signin" ? "Continue" : "Create account"} <ArrowRight />
             </Button>
           </form>
 

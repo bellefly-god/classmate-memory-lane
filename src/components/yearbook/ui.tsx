@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { revealDelay } from "@/lib/reveal";
 import { formatDate } from "@/lib/format";
 import type { Memory } from "@/lib/yearbook-data";
 import { photoCount, storyCount, useStore } from "@/lib/store";
@@ -167,6 +168,7 @@ export function Photo({
   caption,
   rotate,
   priority,
+  revealDelayMs,
 }: {
   src: string;
   alt: string;
@@ -175,11 +177,18 @@ export function Photo({
   caption?: string;
   rotate?: string;
   priority?: boolean;
+  /** When set, the print joins the scroll reveal with this stagger delay. */
+  revealDelayMs?: number;
 }) {
+  const style: Record<string, string> = {};
+  if (rotate) style["rotate"] = rotate;
+  if (revealDelayMs !== undefined) style["--reveal-delay"] = `${revealDelayMs}ms`;
+
   return (
     <figure
-      style={rotate ? { rotate } : undefined}
-      className={cn("bg-card p-1.5 shadow-[var(--shadow-photo)]", className)}
+      style={Object.keys(style).length ? (style as CSSProperties) : undefined}
+      data-reveal={revealDelayMs === undefined ? undefined : ""}
+      className={cn("photo-print bg-card p-1.5 shadow-[var(--shadow-photo)]", className)}
     >
       <img
         src={src}
@@ -200,10 +209,13 @@ export function MemoryCard({
   memory,
   showAdded,
   className,
+  revealIndex,
 }: {
   memory: Memory;
   showAdded?: boolean;
   className?: string;
+  /** Position in its grid — drives the stagger of the scroll reveal. */
+  revealIndex?: number;
 }) {
   const { state } = useStore();
   return (
@@ -211,6 +223,8 @@ export function MemoryCard({
       to="/classes/$classId/memories/$memoryId"
       params={{ classId: memory.classId, memoryId: memory.id }}
       className={cn("group block", className)}
+      data-reveal={revealIndex === undefined ? undefined : ""}
+      style={revealIndex ? revealDelay(revealIndex) : undefined}
     >
       <div className="overflow-hidden bg-muted">
         {memory.cover ? (

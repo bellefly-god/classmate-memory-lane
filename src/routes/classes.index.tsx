@@ -61,8 +61,8 @@ function MyClasses() {
     .slice(0, 3);
   const anniversaries = myClasses.flatMap((c) => anniversaryMemories(state, c.id));
 
-  const join = () => {
-    const id = actions.joinClass(token.trim());
+  const join = async () => {
+    const id = await actions.joinClass(token.trim());
     if (!id) {
       setJoinError("That invite link doesn't match a class. Try the demo link below.");
       return;
@@ -70,7 +70,7 @@ function MyClasses() {
     setJoinError("");
     setJoinOpen(false);
     setToken("");
-    toast("You joined the class (demo).");
+    toast("You joined the class.");
     navigate({ to: "/classes/$classId", params: { classId: id } });
   };
 
@@ -251,8 +251,8 @@ function MyClasses() {
         ) : null}
 
         <DemoNote className="mt-12 max-w-2xl">
-          Demo build: everything you add is stored in this browser only (localStorage). Nothing is
-          sent to a server, no email is delivered, and clearing site data resets the sample class.
+          Everything you add is written to the class book in Cloudflare D1 and visible to everyone
+          in the class. Photos go to R2. Email reminders are the one thing still switched off.
         </DemoNote>
       </PageShell>
 

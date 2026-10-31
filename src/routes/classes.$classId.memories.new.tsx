@@ -47,6 +47,7 @@ function NewMemory() {
   const [participantIds, setParticipantIds] = useState<string[]>([me.id]);
   const [photoSrcs, setPhotoSrcs] = useState<string[]>([]);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [saving, setSaving] = useState(false);
 
   const duplicates = useMemo(() => {
     const t = title.trim().toLowerCase();
@@ -80,7 +81,7 @@ function NewMemory() {
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: FormErrors = {};
     if (!title.trim()) next.title = "Give the memory a title — even a plain one works.";
@@ -90,7 +91,8 @@ function NewMemory() {
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    const id = actions.createMemory({
+    setSaving(true);
+    const id = await actions.createMemory({
       classId: book.id,
       title: title.trim(),
       eventDate,
@@ -101,7 +103,9 @@ function NewMemory() {
       story,
       photoSrcs,
     });
-    toast("Memory added. Saved in this browser only.");
+    setSaving(false);
+    if (!id) return;
+    toast("Memory added to the class book.");
     navigate({ to: "/classes/$classId/memories/$memoryId", params: { classId: book.id, memoryId: id } });
   };
 
@@ -338,8 +342,8 @@ function NewMemory() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
-            <Button type="submit" size="lg">
-              <Camera /> Add this memory
+            <Button type="submit" size="lg" disabled={saving}>
+              <Camera /> {saving ? "Saving…" : "Add this memory"}
             </Button>
             <Button asChild variant="ghost">
               <Link to="/classes/$classId" params={{ classId: book.id }}>
@@ -348,8 +352,8 @@ function NewMemory() {
             </Button>
           </div>
           <DemoNote>
-            Demo: the memory is stored in this browser. In production, photos go to object storage
-            and the event date is validated against the class's timezone.
+            Photos are resized in your browser and uploaded to Cloudflare R2; the memory itself is
+            saved in D1. The event date is the day it happened — it never changes to today.
           </DemoNote>
         </form>
       </PageShell>

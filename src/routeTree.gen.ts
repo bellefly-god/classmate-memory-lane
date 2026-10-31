@@ -12,11 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ClassesIndexRouteImport } from './routes/classes.index'
 import { Route as ClassesNewRouteImport } from './routes/classes.new'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as LettersIndexRouteImport } from './routes/letters.index'
 import { Route as LettersNewRouteImport } from './routes/letters.new'
+import { Route as MediaSplatRouteImport } from './routes/media.$'
 import { Route as MembersMemberIdRouteImport } from './routes/members.$memberId'
 import { Route as ClassesClassIdIndexRouteImport } from './routes/classes.$classId.index'
 import { Route as ClassesClassIdClassmatesRouteImport } from './routes/classes.$classId.classmates'
@@ -37,6 +39,11 @@ const AuthRoute = AuthRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClassesIndexRoute = ClassesIndexRouteImport.update({
@@ -62,6 +69,11 @@ const LettersIndexRoute = LettersIndexRouteImport.update({
 const LettersNewRoute = LettersNewRouteImport.update({
   id: '/letters/new',
   path: '/letters/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MediaSplatRoute = MediaSplatRouteImport.update({
+  id: '/media/$',
+  path: '/media/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembersMemberIdRoute = MembersMemberIdRouteImport.update({
@@ -102,9 +114,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/settings': typeof SettingsRoute
+  '/api/health': typeof ApiHealthRoute
   '/classes/new': typeof ClassesNewRoute
   '/join/$token': typeof JoinTokenRoute
   '/letters/new': typeof LettersNewRoute
+  '/media/$': typeof MediaSplatRoute
   '/members/$memberId': typeof MembersMemberIdRoute
   '/classes/': typeof ClassesIndexRoute
   '/letters/': typeof LettersIndexRoute
@@ -118,9 +132,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/settings': typeof SettingsRoute
+  '/api/health': typeof ApiHealthRoute
   '/classes/new': typeof ClassesNewRoute
   '/join/$token': typeof JoinTokenRoute
   '/letters/new': typeof LettersNewRoute
+  '/media/$': typeof MediaSplatRoute
   '/members/$memberId': typeof MembersMemberIdRoute
   '/classes': typeof ClassesIndexRoute
   '/letters': typeof LettersIndexRoute
@@ -135,9 +151,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/settings': typeof SettingsRoute
+  '/api/health': typeof ApiHealthRoute
   '/classes/new': typeof ClassesNewRoute
   '/join/$token': typeof JoinTokenRoute
   '/letters/new': typeof LettersNewRoute
+  '/media/$': typeof MediaSplatRoute
   '/members/$memberId': typeof MembersMemberIdRoute
   '/classes/': typeof ClassesIndexRoute
   '/letters/': typeof LettersIndexRoute
@@ -153,9 +171,11 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/settings'
+    | '/api/health'
     | '/classes/new'
     | '/join/$token'
     | '/letters/new'
+    | '/media/$'
     | '/members/$memberId'
     | '/classes/'
     | '/letters/'
@@ -169,9 +189,11 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/settings'
+    | '/api/health'
     | '/classes/new'
     | '/join/$token'
     | '/letters/new'
+    | '/media/$'
     | '/members/$memberId'
     | '/classes'
     | '/letters'
@@ -185,9 +207,11 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/settings'
+    | '/api/health'
     | '/classes/new'
     | '/join/$token'
     | '/letters/new'
+    | '/media/$'
     | '/members/$memberId'
     | '/classes/'
     | '/letters/'
@@ -202,9 +226,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   SettingsRoute: typeof SettingsRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ClassesNewRoute: typeof ClassesNewRoute
   JoinTokenRoute: typeof JoinTokenRoute
   LettersNewRoute: typeof LettersNewRoute
+  MediaSplatRoute: typeof MediaSplatRoute
   MembersMemberIdRoute: typeof MembersMemberIdRoute
   ClassesIndexRoute: typeof ClassesIndexRoute
   LettersIndexRoute: typeof LettersIndexRoute
@@ -236,6 +262,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/classes/': {
@@ -271,6 +304,13 @@ declare module '@tanstack/react-router' {
       path: '/letters/new'
       fullPath: '/letters/new'
       preLoaderRoute: typeof LettersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/media/$': {
+      id: '/media/$'
+      path: '/media/$'
+      fullPath: '/media/$'
+      preLoaderRoute: typeof MediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/members/$memberId': {
@@ -322,9 +362,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   SettingsRoute: SettingsRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ClassesNewRoute: ClassesNewRoute,
   JoinTokenRoute: JoinTokenRoute,
   LettersNewRoute: LettersNewRoute,
+  MediaSplatRoute: MediaSplatRoute,
   MembersMemberIdRoute: MembersMemberIdRoute,
   ClassesIndexRoute: ClassesIndexRoute,
   LettersIndexRoute: LettersIndexRoute,

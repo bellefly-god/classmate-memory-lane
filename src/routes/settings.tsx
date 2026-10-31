@@ -1,21 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Bell, Download, LogOut, Mail, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { Bell, Download, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { DemoNote, Kicker, PageShell } from "@/components/yearbook/ui";
 import { classesOfMember, useStore } from "@/lib/store";
 import { formatDate } from "@/lib/format";
@@ -56,7 +45,6 @@ function Row({
 function Settings() {
   const { state, me, actions } = useStore();
   const navigate = useNavigate();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const myClasses = classesOfMember(state, me.id);
 
   const exportData = () => {
@@ -174,41 +162,10 @@ function Settings() {
         <section className="mt-10 border border-border bg-card px-6">
           <Row
             title="Export your data"
-            description="Download everything this browser holds about you as JSON — the same shape the real API would return."
+            description="Download everything stored about you — profile, classes, memories, letters and preferences — as JSON."
           >
             <Button variant="outline" onClick={exportData}>
               <Download /> Export
-            </Button>
-          </Row>
-          <Row
-            title="Delete this demo account"
-            description="Clears the local sample class and everything you added. This cannot be undone."
-          >
-            <Button variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>
-              <Trash2 /> Delete data
-            </Button>
-          </Row>
-          <Row
-            title="Demo clock"
-            description="Letters unlock against this date. Move it to preview sealed and opened states."
-          >
-            <Input
-              type="date"
-              value={state.demoNow}
-              onChange={(e) => actions.setDemoNow(e.target.value)}
-              className="w-40"
-              aria-label="Demo clock"
-            />
-          </Row>
-          <Row title="Reset the sample class" description="Restores the original Riverside demo content.">
-            <Button
-              variant="outline"
-              onClick={() => {
-                actions.resetDemo();
-                toast("Demo data restored.");
-              }}
-            >
-              <RotateCcw /> Reset
             </Button>
           </Row>
         </section>
@@ -231,7 +188,7 @@ function Settings() {
               navigate({ to: "/auth" });
             }}
           >
-            <LogOut /> Sign out (demo)
+            <LogOut /> Sign out
           </Button>
         </div>
 
@@ -244,34 +201,11 @@ function Settings() {
         </div>
 
         <DemoNote className="mt-6">
-          Demo build: preferences are stored in this browser only. Real authentication, email
-          delivery and account deletion are part of the backend phase.
+          Preferences and profile edits are saved to Cloudflare D1 the moment you change them.
+          Password-based sign-in, email delivery and account deletion arrive with the email backend.
         </DemoNote>
       </PageShell>
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this demo account?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Everything you added in this browser — memories, stories, letters and profile edits —
-              will be removed and the original sample class restored.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep my data</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                actions.resetDemo();
-                toast("Local demo data deleted.");
-                navigate({ to: "/" });
-              }}
-            >
-              Delete everything
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </main>
   );
 }

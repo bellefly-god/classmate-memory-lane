@@ -60,10 +60,10 @@ function JoinPage() {
   const memories = memoriesOfClass(state, book.id);
   const already = members.some((m) => m.id === me.id);
 
-  const join = () => {
+  const join = async () => {
     setJoining(true);
     actions.updateProfile({ name: name.trim() || me.name });
-    const id = actions.joinClass(book.inviteToken);
+    const id = await actions.joinClass(book.inviteToken);
     if (!id) {
       setJoining(false);
       toast("That invite no longer works.");
@@ -138,8 +138,8 @@ function JoinPage() {
         )}
 
         <DemoNote className="mt-6">
-          Demo: joining adds you to the class in this browser only. In production the invite is a
-          signed token, expires, and can be revoked by the class owner.
+          Joining adds you to the class book straight away. The invite link is the only thing you
+          need — no password, no waiting for approval.
         </DemoNote>
       </PageShell>
     </main>
