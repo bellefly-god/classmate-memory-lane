@@ -40,7 +40,7 @@ export function SiteNav() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const linkCls = "text-sm text-muted-foreground transition-colors hover:text-foreground";
+  const linkCls = "whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground";
   const active = { className: "text-foreground font-medium" };
 
   const items = (
@@ -85,7 +85,7 @@ export function SiteNav() {
         <Link to="/" className="shrink-0 font-hand text-2xl font-bold leading-none text-primary">
           OurYearbook
         </Link>
-        <nav className="ml-6 hidden items-center gap-6 md:flex">{items}</nav>
+        <nav className="ml-6 hidden items-center gap-6 lg:flex">{items}</nav>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <button
@@ -157,7 +157,7 @@ export function SiteNav() {
             type="button"
             aria-label="Menu"
             aria-expanded={open}
-            className="text-foreground md:hidden"
+            className="text-foreground lg:hidden"
             onClick={() => setOpen((o) => !o)}
           >
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -166,7 +166,7 @@ export function SiteNav() {
       </div>
 
       {open ? (
-        <nav className="flex flex-col gap-4 border-t border-border bg-background px-4 py-4 md:hidden">
+        <nav className="flex flex-col gap-4 border-t border-border bg-background px-4 py-4 lg:hidden">
           {items}
           <Link to="/settings" className={linkCls} onClick={() => setOpen(false)}>
             Settings

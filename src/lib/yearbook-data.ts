@@ -56,6 +56,7 @@ export type Memory = {
   eventDateEnd?: string | undefined;
   createdAt: string;
   updatedAt?: string | undefined;
+  createdBy: string;
   year: number;
   location?: string | undefined;
   cover: string;
@@ -270,6 +271,7 @@ export const seedMemories: Memory[] = [
     eventDate: "2022-08-10",
     eventDateEnd: "2022-08-15",
     createdAt: "2026-05-20",
+    createdBy: "sophia",
     updatedAt: "2026-05-22",
     year: 2022,
     location: "Big Sur, California",
@@ -331,6 +333,7 @@ export const seedMemories: Memory[] = [
     title: "Caps in the Air",
     eventDate: "2023-06-09",
     createdAt: "2026-04-02",
+    createdBy: "sophia",
     year: 2023,
     location: "Riverside Stadium",
     cover: graduation,
@@ -368,6 +371,7 @@ export const seedMemories: Memory[] = [
     title: "Homecoming Bonfire",
     eventDate: "2022-10-14",
     createdAt: "2026-03-28",
+    createdBy: "alex",
     year: 2022,
     location: "Riverside Field",
     cover: campfire,
@@ -397,6 +401,7 @@ export const seedMemories: Memory[] = [
     title: "Library Nights Before Finals",
     eventDate: "2022-12-05",
     createdAt: "2026-03-14",
+    createdBy: "maya",
     year: 2022,
     location: "Riverside Library",
     cover: study,
@@ -427,6 +432,7 @@ export const seedMemories: Memory[] = [
     title: "First Day, Last First Day",
     eventDate: "2022-09-06",
     createdAt: "2026-02-18",
+    createdBy: "emma",
     year: 2022,
     location: "Riverside High School",
     cover: school,
@@ -449,6 +455,7 @@ export const seedMemories: Memory[] = [
     title: "Road Trip to Nowhere",
     eventDate: "2021-11-20",
     createdAt: "2026-02-06",
+    createdBy: "liam",
     year: 2021,
     location: "Highway 1",
     cover: roadtrip,
@@ -478,6 +485,7 @@ export const seedMemories: Memory[] = [
     title: "The First Picnic",
     eventDate: "2021-09-18",
     createdAt: "2026-02-01",
+    createdBy: "zoe",
     year: 2021,
     location: "Fairmount Park",
     cover: picnic,

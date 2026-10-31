@@ -253,7 +253,8 @@ function ClassHome() {
                     />
                     <div className="p-6">
                       <p className="flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] opacity-70">
-                        <CalendarHeart className="h-3.5 w-3.5" /> Anniversary
+                        <CalendarHeart className="h-3.5 w-3.5" />{" "}
+                        {anniversaries.length ? "Anniversary" : "From the archive"}
                       </p>
                       <p className="mt-2 font-serif text-2xl">{revisit.title}</p>
                       <p className="mt-1 text-sm opacity-80">

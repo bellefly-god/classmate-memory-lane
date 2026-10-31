@@ -140,7 +140,7 @@ function MyClasses() {
                       </div>
                       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
                         <span className="flex items-center gap-2">
-                          <AvatarStack ids={members.slice(0, 4).map((m) => m.id)} />
+                          <AvatarStack ids={members.slice(0, 4).map((m) => m.id)} linked={false} />
                           <span className="text-muted-foreground">{plural(members.length, "classmate")}</span>
                         </span>
                         <span className="text-muted-foreground">{plural(memories.length, "memory", "memories")}</span>

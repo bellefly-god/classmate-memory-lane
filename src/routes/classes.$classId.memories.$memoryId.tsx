@@ -7,6 +7,7 @@ import {
   Flag,
   Lock,
   MapPin,
+  Pencil,
   PenLine,
   Share2,
   Trash2,
@@ -15,6 +16,16 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { AvatarStack, MemberAvatar } from "@/components/yearbook/avatar";
 import { Lightbox } from "@/components/yearbook/lightbox";
 import { PhotoUploader } from "@/components/yearbook/photo-uploader";
@@ -22,10 +33,12 @@ import { DemoNote, EmptyState, HandNote, PageShell } from "@/components/yearbook
 import {
   classById,
   memberById,
+  membersOfClass,
   photoCount,
   relatedMemories,
   useStore,
 } from "@/lib/store";
+import { allTags } from "@/lib/yearbook-data";
 import { formatDate, formatEventRange, plural } from "@/lib/format";
 
 export const Route = createFileRoute("/classes/$classId/memories/$memoryId")({
@@ -51,6 +64,15 @@ function MemoryDetail() {
   const [comment, setComment] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    eventDate: "",
+    eventDateEnd: "",
+    location: "",
+    tags: [] as string[],
+    participantIds: [] as string[],
+  });
   const formRef = useRef<HTMLDivElement>(null);
   const commentRef = useRef<HTMLInputElement>(null);
 
@@ -99,6 +121,40 @@ function MemoryDetail() {
 
   const related = relatedMemories(state, memory);
   const isMember = state.memberships.some((m) => m.classId === classId && m.memberId === me.id);
+  const isOwner = state.memberships.some(
+    (m) => m.classId === classId && m.memberId === me.id && m.role === "owner",
+  );
+  const canEdit = memory.createdBy === me.id || isOwner;
+
+  const openEdit = () => {
+    setForm({
+      title: memory.title,
+      eventDate: memory.eventDate,
+      eventDateEnd: memory.eventDateEnd ?? "",
+      location: memory.location ?? "",
+      tags: memory.tags,
+      participantIds: memory.participantIds,
+    });
+    setEditing(true);
+  };
+
+  const saveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.eventDate) {
+      toast("A memory needs a title and the date it happened.");
+      return;
+    }
+    actions.updateMemory(memory.id, {
+      title: form.title.trim(),
+      eventDate: form.eventDate,
+      eventDateEnd: form.eventDateEnd || undefined,
+      location: form.location.trim() || undefined,
+      tags: form.tags,
+      participantIds: form.participantIds,
+    });
+    setEditing(false);
+    toast("Memory details updated (demo).");
+  };
 
   const openWriter = () => {
     setWriting(true);
@@ -170,14 +226,26 @@ function MemoryDetail() {
                 Back to {memory.year} · {book.school} Class of {book.classOf}
               </span>
             </Link>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="shrink-0 bg-[#f6f1e6]/15 text-[#f6f1e6] hover:bg-[#f6f1e6]/25"
-              onClick={share}
-            >
-              <Share2 /> Share
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+              {canEdit ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="bg-[#f6f1e6]/15 text-[#f6f1e6] hover:bg-[#f6f1e6]/25"
+                  onClick={openEdit}
+                >
+                  <Pencil /> Edit
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="secondary"
+                className="bg-[#f6f1e6]/15 text-[#f6f1e6] hover:bg-[#f6f1e6]/25"
+                onClick={share}
+              >
+                <Share2 /> Share
+              </Button>
+            </div>
           </div>
 
           <div className="mt-auto max-w-3xl animate-fade-up">
@@ -255,6 +323,7 @@ function MemoryDetail() {
               </div>
               <span className="text-xs text-muted-foreground">
                 Event: {formatDate(memory.eventDate)} · first added {formatDate(memory.createdAt)}
+                {memory.updatedAt ? ` · details updated ${formatDate(memory.updatedAt)}` : ""}
               </span>
             </div>
 
@@ -641,6 +710,125 @@ function MemoryDetail() {
         onIndexChange={setLightbox}
         onClose={() => setLightbox(null)}
       />
+
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="max-h-[88vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">Edit memory details</DialogTitle>
+            <DialogDescription>
+              Anyone in the class can fix the facts — the date, the place, who was there. Signed
+              paragraphs stay untouched.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveEdit} className="space-y-4">
+            <div>
+              <Label htmlFor="e-title">Title</Label>
+              <Input
+                id="e-title"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className="mt-1.5"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="e-date">Date it happened</Label>
+                <Input
+                  id="e-date"
+                  type="date"
+                  value={form.eventDate}
+                  onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                  className="mt-1.5"
+                />
+              </div>
+              <div>
+                <Label htmlFor="e-end">End date</Label>
+                <Input
+                  id="e-end"
+                  type="date"
+                  value={form.eventDateEnd}
+                  onChange={(e) => setForm({ ...form, eventDateEnd: e.target.value })}
+                  className="mt-1.5"
+                />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="e-loc">Place</Label>
+              <Input
+                id="e-loc"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                className="mt-1.5"
+                placeholder="Big Sur, California"
+              />
+            </div>
+            <div>
+              <Label>Who was there</Label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {membersOfClass(state, book.id).map((m) => {
+                  const on = form.participantIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          participantIds: on
+                            ? form.participantIds.filter((id) => id !== m.id)
+                            : [...form.participantIds, m.id],
+                        })
+                      }
+                      className={
+                        on
+                          ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-xs"
+                          : "rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
+                      }
+                    >
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <Label>Tags</Label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Array.from(new Set([...allTags, ...form.tags])).map((t) => {
+                  const on = form.tags.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          tags: on ? form.tags.filter((x) => x !== t) : [...form.tags, t],
+                        })
+                      }
+                      className={
+                        on
+                          ? "rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground"
+                          : "rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
+                      }
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Save details</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

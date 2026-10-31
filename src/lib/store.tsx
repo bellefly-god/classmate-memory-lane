@@ -165,6 +165,21 @@ type Ctx = {
     addComment: (memoryId: string, text: string) => void;
     deleteComment: (memoryId: string, commentId: string) => void;
     createMemory: (input: NewMemoryInput) => string;
+    updateMemory: (
+      memoryId: string,
+      patch: {
+        title: string;
+        eventDate: string;
+        eventDateEnd?: string | undefined;
+        location?: string | undefined;
+        tags: string[];
+        participantIds: string[];
+      },
+    ) => void;
+    updateLetter: (
+      id: string,
+      patch: { body: string; openAt: string; tellRecipient: boolean },
+    ) => void;
     createClass: (input: {
       school: string;
       classOf: number;
@@ -313,6 +328,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             eventDate: input.eventDate,
             eventDateEnd: input.eventDateEnd || undefined,
             createdAt: s.demoNow,
+            createdBy: s.currentUserId,
             year: yearOf(input.eventDate),
             location: input.location || undefined,
             cover: input.photoSrcs?.[0] ?? "",
@@ -326,6 +342,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
         return id;
       },
+      updateMemory: (memoryId, next) =>
+        patch((s) => ({
+          ...s,
+          memories: s.memories.map((m) =>
+            m.id === memoryId
+              ? {
+                  ...m,
+                  ...next,
+                  eventDateEnd: next.eventDateEnd || undefined,
+                  location: next.location || undefined,
+                  year: yearOf(next.eventDate),
+                  updatedAt: s.demoNow,
+                }
+              : m,
+          ),
+        })),
+      updateLetter: (id, next) =>
+        patch((s) => ({
+          ...s,
+          letters: s.letters.map((l) =>
+            l.id === id && l.fromId === s.currentUserId && !l.revokedAt
+              ? { ...l, ...next }
+              : l,
+          ),
+        })),
       createClass: (input) => {
         const id = uid("class");
         const inviteToken = uid("invite");

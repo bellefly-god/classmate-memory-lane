@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Clock, Flag, Lock, MailOpen, PenLine, ShieldOff, Undo2 } from "lucide-react";
+import { Clock, Flag, Lock, MailOpen, Pencil, PenLine, ShieldOff, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +35,10 @@ export const Route = createFileRoute("/letters/")({
 function LettersPage() {
   const { state, me, actions } = useStore();
   const [openLetter, setOpenLetter] = useState<FutureLetter | null>(null);
+  const [editing, setEditing] = useState<FutureLetter | null>(null);
+  const [draftBody, setDraftBody] = useState("");
+  const [draftDate, setDraftDate] = useState("");
+  const [draftTell, setDraftTell] = useState(true);
   const [clock, setClock] = useState(state.demoNow);
 
   const inbox = inboxLetters(state, me.id);
@@ -43,6 +49,33 @@ function LettersPage() {
   const read = (letter: FutureLetter) => {
     setOpenLetter(letter);
     if (!letter.readAt) actions.markLetterRead(letter.id);
+  };
+
+  const startEdit = (letter: FutureLetter) => {
+    setDraftBody(letter.body);
+    setDraftDate(letter.openAt);
+    setDraftTell(letter.tellRecipient);
+    setEditing(letter);
+  };
+
+  const saveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    if (draftBody.trim().length < 10) {
+      toast("Keep at least a couple of sentences.");
+      return;
+    }
+    if (draftDate <= state.demoNow) {
+      toast("The opening date has to stay in the future.");
+      return;
+    }
+    actions.updateLetter(editing.id, {
+      body: draftBody.trim(),
+      openAt: draftDate,
+      tellRecipient: draftTell,
+    });
+    setEditing(null);
+    toast("Letter updated. It is still sealed.");
   };
 
   return (
@@ -244,16 +277,21 @@ function LettersPage() {
                       </p>
                     </div>
                     {!l.revokedAt && !unlocked ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          actions.revokeLetter(l.id);
-                          toast("Letter withdrawn before it opened.");
-                        }}
-                      >
-                        <Undo2 /> Withdraw
-                      </Button>
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => startEdit(l)}>
+                          <Pencil /> Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            actions.revokeLetter(l.id);
+                            toast("Letter withdrawn before it opened.");
+                          }}
+                        >
+                          <Undo2 /> Withdraw
+                        </Button>
+                      </>
                     ) : null}
                   </li>
                 );
@@ -294,6 +332,56 @@ function LettersPage() {
               Close
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editing)} onOpenChange={(v) => !v && setEditing(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">Edit your letter</DialogTitle>
+            <DialogDescription>
+              You can change the words and the opening date until the moment it unlocks. Nobody has
+              read it yet.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveEdit} className="space-y-4">
+            <div>
+              <Label htmlFor="l-body">The letter</Label>
+              <Textarea
+                id="l-body"
+                value={draftBody}
+                onChange={(e) => setDraftBody(e.target.value)}
+                className="mt-1.5 min-h-40 font-serif leading-relaxed"
+              />
+            </div>
+            <div>
+              <Label htmlFor="l-date">Opens on</Label>
+              <Input
+                id="l-date"
+                type="date"
+                value={draftDate}
+                onChange={(e) => setDraftDate(e.target.value)}
+                className="mt-1.5"
+              />
+            </div>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={draftTell}
+                onChange={(e) => setDraftTell(e.target.checked)}
+                className="mt-1 accent-[var(--color-primary)]"
+              />
+              <span className="text-muted-foreground">
+                Keep the sealed-envelope notice visible to the recipient
+              </span>
+            </label>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit">Save letter</Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </main>

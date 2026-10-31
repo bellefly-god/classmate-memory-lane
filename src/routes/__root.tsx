@@ -129,9 +129,17 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <StoreProvider>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground"
+        >
+          Skip to content
+        </a>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <SiteNav />
-        <Outlet />
+        <div id="main" tabIndex={-1}>
+          <Outlet />
+        </div>
         <SiteFooter />
         <Toaster />
       </StoreProvider>
