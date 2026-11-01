@@ -89,9 +89,9 @@ function PrivacyPage() {
             <>
               <p>
                 One cookie, <code className="text-foreground">oy_session</code>, set when you sign
-                in. It is HttpOnly, SameSite=Lax, and lasts 30 days from your last visit, with a
-                hard ceiling of 180 days. It holds a random token, nothing about you. Signing out
-                deletes it.
+                in. It is HttpOnly, Secure over HTTPS, SameSite=Lax, and lasts 30 days from your
+                last visit, with a hard ceiling of 180 days. It holds a random token, nothing about
+                you. Signing out deletes it.
               </p>
               <p>
                 There are no analytics cookies, no advertising cookies, no pixels, and no
@@ -167,8 +167,7 @@ function PrivacyPage() {
           heading: "Changes",
           body: (
             <p>
-              If this page changes in a way that matters, the date at the top changes and signed-in
-              members see a note in the app. The{" "}
+              If this page changes in a way that matters, the date at the top changes. The{" "}
               <Link to="/terms">terms</Link> sit next to this page and are read together with it.
             </p>
           ),

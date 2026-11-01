@@ -1,14 +1,20 @@
-# OurYearbook keeps class books private. Only the marketing pages are crawlable.
+# OurYearbook keeps class books private. Only the public pages are crawlable.
 User-agent: *
 Allow: /$
-Allow: /auth$
+Allow: /privacy$
+Allow: /terms$
 Disallow: /classes
 Disallow: /letters
 Disallow: /settings
 Disallow: /members
 Disallow: /join
+Disallow: /auth
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /media/uploads
 Disallow: /api/
+
+Sitemap: https://ouryearbook.pagecleans.com/sitemap.xml
 
 # Link previews still work for pages a person explicitly shares.
 User-agent: Twitterbot
