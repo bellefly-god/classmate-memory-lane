@@ -33,12 +33,19 @@ jobs:
           [ "$code" = "200" ]
           jq -e '.ok == true and .db.reachable == true and .r2.reachable == true' "$body" >/dev/null
 
-      - name: Sample book readable, unknown book missing
+      - name: Sample book readable, unknown book gives nothing away
         run: |
           sample="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
             https://ouryearbook.pagecleans.com/classes/riverside-2023)"
-          unknown="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
-            https://ouryearbook.pagecleans.com/classes/definitely-not-a-class)"
-          echo "sample -> $sample, unknown -> $unknown"
+          echo "sample -> $sample"
           [ "$sample" = "200" ]
-          [ "$unknown" = "404" ]
+
+          # A book that does not exist and a book that is not yours must look
+          # identical: same status, same words, no hint that the id is real.
+          body="$(curl -sS --max-time 30 \
+            https://ouryearbook.pagecleans.com/classes/definitely-not-a-class)"
+          if ! printf '%s' "$body" | grep -q "yearbook isn&#x27;t available"; then
+            echo "unknown class did not render the neutral 'not available' page" >&2
+            exit 1
+          fi
+          echo "unknown -> neutral page"
