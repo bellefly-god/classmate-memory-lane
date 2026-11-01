@@ -16,7 +16,7 @@ import sys
 import time
 from playwright.sync_api import sync_playwright, expect
 
-BASE = "https://ouryearbook.ariflim813.workers.dev"
+BASE = "https://ouryearbook.pagecleans.com"
 STAMP = str(int(time.time()))[-6:]
 EMAIL_A = f"qa.a.{STAMP}@example.com"
 EMAIL_B = f"qa.b.{STAMP}@example.com"

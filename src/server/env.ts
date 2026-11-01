@@ -37,11 +37,23 @@ export type R2Bucket = {
     options?: { httpMetadata?: { contentType?: string; cacheControl?: string } },
   ): Promise<unknown>;
   delete(key: string): Promise<void>;
+  list(options?: {
+    prefix?: string;
+    limit?: number;
+  }): Promise<{ objects: { key: string; size?: number }[] }>;
 };
 
 export type Bindings = {
   DB: D1Database;
   MEDIA: R2Bucket;
+  /** Set with `wrangler secret put EMAIL_API_KEY`. Absent = email stays off. */
+  EMAIL_API_KEY?: string;
+  /** Overridable sender, defaults to the address verified with the provider. */
+  EMAIL_FROM?: string;
+  /** Public origin used in emailed links. */
+  PUBLIC_ORIGIN?: string;
+  /** When present, `/api/maintenance` requires it in `x-maintenance-key`. */
+  MAINTENANCE_KEY?: string;
 };
 
 /**

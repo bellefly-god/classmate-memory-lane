@@ -1,0 +1,46 @@
+name: Nightly housekeeping
+
+# Runs the same idempotent job every morning: daily D1 snapshot into R2 (14 kept),
+# cleanup of stale sessions / reset links / rate-limit rows, letter-unlock and
+# anniversary emails, then the outbox flush.
+#
+# Nothing on the request path depends on this having run, so a missed night only
+# delays the backup and the notifications. Manual runs are safe at any time.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-housekeeping
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /api/maintenance
+        env:
+          KEY: ${{ secrets.MAINTENANCE_KEY }}
+        run: |
+          set -euo pipefail
+          body="$(mktemp)"
+          code="$(curl -sS -o "$body" -w '%{http_code}' \
+            --max-time 60 --retry 3 --retry-delay 10 --retry-all-errors \
+            -H "x-maintenance-key: ${KEY}" \
+            https://ouryearbook.pagecleans.com/api/maintenance)"
+          cat "$body"; echo
+          if [ "$code" != "200" ]; then
+            echo "maintenance returned HTTP $code" >&2
+            exit 1
+          fi
+          jq -e '.ok == true' "$body" >/dev/null
+
+      - name: Note the outcome
+        if: always()
+        run: echo "job status ${{ job.status }} — a red run only means housekeeping did not run; the site is unaffected."

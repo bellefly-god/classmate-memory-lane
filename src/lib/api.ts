@@ -332,6 +332,46 @@ export const signOutAllFn = createServerFn({ method: "POST" }).handler(
   },
 );
 
+export const requestPasswordResetFn = createServerFn({ method: "POST" })
+  .validator((data: { email: string }) => data)
+  .handler(
+    async ({
+      data,
+    }): Promise<{ ok: true; sent: boolean; reason: "queued" | "email-off" } | { ok: false; error: string }> => {
+      const { requestPasswordReset } = await import("@/server/ops");
+      try {
+        const result = await requestPasswordReset(data.email);
+        return { ok: true, ...result };
+      } catch (error) {
+        const result = fail(error);
+        return result.ok ? { ok: true, sent: true, reason: "queued" } : result;
+      }
+    },
+  );
+
+export const resetPasswordFn = createServerFn({ method: "POST" })
+  .validator((data: { token: string; password: string }) => data)
+  .handler(async ({ data }): Promise<Result> => {
+    const { resetPassword } = await import("@/server/ops");
+    try {
+      await resetPassword(data.token, data.password);
+      return { ok: true };
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+export const emailStatusFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ configured: boolean }> => {
+    const { emailConfigured } = await import("@/server/email");
+    try {
+      return { configured: emailConfigured() };
+    } catch {
+      return { configured: false };
+    }
+  },
+);
+
 export const rotateInviteFn = createServerFn({ method: "POST" })
   .validator((data: { classId: string }) => data)
   .handler(

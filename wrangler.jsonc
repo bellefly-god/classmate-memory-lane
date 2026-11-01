@@ -23,6 +23,9 @@
       "bucket_name": "ouryearbook-media"
     }
   ],
+  "vars": {
+    "PUBLIC_ORIGIN": "https://ouryearbook.pagecleans.com"
+  },
   "observability": {
     "enabled": true
   }

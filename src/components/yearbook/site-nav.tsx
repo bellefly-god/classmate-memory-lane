@@ -211,11 +211,27 @@ export function SiteFooter() {
             sample content; your own class books are private to their members.
           </p>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
-          <Link to="/classes" className="hover:text-foreground">My classes</Link>
-          <Link to="/letters" className="hover:text-foreground">Future letters</Link>
-          <Link to="/settings" className="hover:text-foreground">Settings</Link>
-          <span>Prototype v1.0 · {formatDate("2026-10-30")}</span>
+        <div className="flex flex-col gap-2 text-xs text-muted-foreground md:items-end">
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link to="/classes" className="hover:text-foreground">
+              My classes
+            </Link>
+            <Link to="/letters" className="hover:text-foreground">
+              Future letters
+            </Link>
+            <Link to="/settings" className="hover:text-foreground">
+              Settings
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link to="/privacy" className="hover:text-foreground">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-foreground">
+              Terms
+            </Link>
+            <span>v1.0 · since {formatDate("2026-11-01")}</span>
+          </div>
         </div>
       </div>
     </footer>

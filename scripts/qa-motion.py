@@ -2,7 +2,7 @@
 
 from playwright.sync_api import sync_playwright
 
-BASE = "https://ouryearbook.ariflim813.workers.dev"
+BASE = "https://ouryearbook.pagecleans.com"
 PAGES = ["/", "/classes/riverside-2023", "/letters"]
 
 

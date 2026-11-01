@@ -105,8 +105,17 @@ const CONTENT_TYPES: Record<string, string> = {
   avif: "image/avif",
 };
 
+/**
+ * Prefixes that exist in the bucket but must never be served as public media:
+ * `backups/` holds the nightly D1 dump, `health/` is the liveness marker.
+ */
+const PRIVATE_PREFIXES = ["backups/", "health/"];
+
 export async function serveMedia(request: Request, bucket: R2Bucket, key: string) {
   if (!key || key.includes("..") || key.startsWith("/")) {
+    return new Response("Not found", { status: 404 });
+  }
+  if (PRIVATE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
     return new Response("Not found", { status: 404 });
   }
 

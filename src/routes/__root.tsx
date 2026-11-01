@@ -20,9 +20,9 @@ import type { Bootstrap } from "@/lib/api-types";
 
 /**
  * Absolute URLs are required by link-preview scrapers. Change this one constant
- * when the custom domain is pointed at the Worker.
+ * when the custom domain changes.
  */
-const SITE_URL = "https://ouryearbook.ariflim813.workers.dev";
+const SITE_URL = "https://ouryearbook.pagecleans.com";
 
 function NotFoundComponent() {
   return (

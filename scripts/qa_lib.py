@@ -7,7 +7,7 @@ so nothing can be assumed about who is signed in.
 import re
 import time
 
-BASE = "https://ouryearbook.ariflim813.workers.dev"
+BASE = "https://ouryearbook.pagecleans.com"
 PASSWORD = "correct horse battery staple"
 
 

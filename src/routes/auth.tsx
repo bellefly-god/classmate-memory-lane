@@ -169,7 +169,17 @@ function AuthPage() {
             </div>
 
             <div>
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor="password">Password</Label>
+                {mode === "signin" ? (
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  >
+                    Forgot password?
+                  </Link>
+                ) : null}
+              </div>
               <Input
                 id="password"
                 type="password"
@@ -231,8 +241,15 @@ function AuthPage() {
               </p>
             ) : null}
             <p className="mt-3 text-xs leading-relaxed">
-              We don't send email yet, so there is no password reset link. If you lose your
-              password, the account can't be recovered in this build.
+              By creating an account you agree to the{" "}
+              <Link to="/terms" className="underline underline-offset-4 hover:text-foreground">
+                terms
+              </Link>{" "}
+              and the{" "}
+              <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">
+                privacy note
+              </Link>
+              . You need to be 16 or older to keep an account.
             </p>
           </div>
 

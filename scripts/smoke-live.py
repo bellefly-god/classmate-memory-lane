@@ -2,7 +2,7 @@
 
 from playwright.sync_api import sync_playwright
 
-BASE = "https://ouryearbook.ariflim813.workers.dev"
+BASE = "https://ouryearbook.pagecleans.com"
 ROUTES = [
     "/",
     "/auth",
@@ -17,6 +17,10 @@ ROUTES = [
     "/letters",
     "/letters/new",
     "/settings",
+    "/forgot-password",
+    "/reset-password",
+    "/privacy",
+    "/terms",
     "/join/riverside-2023-invite",
     "/api/health",
 ]

@@ -1,0 +1,44 @@
+name: Uptime check
+
+# Two cheap probes every 30 minutes. This is deliberately separate from the
+# deployment workflow: it only reads public URLs, and a red run is a signal, not
+# a change to the site.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Home page answers 200
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 --retry-all-errors \
+            https://ouryearbook.pagecleans.com/)"
+          echo "GET / -> $code"
+          [ "$code" = "200" ]
+
+      - name: Database and storage reachable
+        run: |
+          body="$(mktemp)"
+          code="$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 --retry 2 --retry-all-errors \
+            https://ouryearbook.pagecleans.com/api/health)"
+          cat "$body"; echo
+          [ "$code" = "200" ]
+          jq -e '.ok == true and .db.reachable == true and .r2.reachable == true' "$body" >/dev/null
+
+      - name: Sample book readable, unknown book missing
+        run: |
+          sample="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            https://ouryearbook.pagecleans.com/classes/riverside-2023)"
+          unknown="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            https://ouryearbook.pagecleans.com/classes/definitely-not-a-class)"
+          echo "sample -> $sample, unknown -> $unknown"
+          [ "$sample" = "200" ]
+          [ "$unknown" = "404" ]
