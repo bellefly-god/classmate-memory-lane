@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { classesOfMember, inboxLetters, isUnlocked, useStore } from "@/lib/store";
 import { formatDate } from "@/lib/format";
 import { MemberAvatar } from "./avatar";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,11 +22,15 @@ export function SiteNav() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const myClasses = classesOfMember(state, me.id);
-  const classId = myClasses[0]?.id ?? "";
+  // Anonymous visitors still get a link into the book — the read-only sample one.
+  const classId = myClasses[0]?.id ?? state.classes[0]?.id ?? "";
+  const isMine = myClasses.length > 0;
 
   const unread = useMemo(
     () =>
-      inboxLetters(state, me.id).filter((l) => isUnlocked(l, state.demoNow) && !l.readAt).length,
+      state.signedIn
+        ? inboxLetters(state, me.id).filter((l) => isUnlocked(l, state.demoNow) && !l.readAt).length
+        : 0,
     [state, me.id],
   );
 
@@ -49,7 +54,7 @@ export function SiteNav() {
         Home
       </Link>
       <Link to="/classes" className={linkCls} activeProps={active} onClick={() => setOpen(false)}>
-        My Classes
+        {state.signedIn ? "My Classes" : "Classes"}
       </Link>
       {classId ? (
         <Link
@@ -62,7 +67,7 @@ export function SiteNav() {
           The Yearbook
         </Link>
       ) : null}
-      {classId ? (
+      {classId && isMine ? (
         <Link
           to="/classes/$classId/classmates"
           params={{ classId }}
@@ -106,52 +111,62 @@ export function SiteNav() {
             <Search className="h-5 w-5" />
           </button>
 
-          <Link
-            to="/letters"
-            aria-label="Future letters"
-            className="relative text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Bell className="h-5 w-5" />
-            {unread > 0 ? (
-              <span className="absolute -right-0.5 -top-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-accent text-[9px] font-bold text-accent-foreground">
-                {unread}
-              </span>
-            ) : null}
-          </Link>
+          {state.signedIn ? (
+            <Link
+              to="/letters"
+              aria-label="Future letters"
+              className="relative text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <Bell className="h-5 w-5" />
+              {unread > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-accent text-[9px] font-bold text-accent-foreground">
+                  {unread}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Your account" className="rounded-full">
-                <MemberAvatar id={me.id} className="h-8 w-8" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="font-normal">
-                <span className="block text-sm font-medium">{me.name}</span>
-                <span className="block text-xs text-muted-foreground">{me.headline}</span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to="/members/$memberId" params={{ memberId: me.id }}>
-                  <User className="mr-2 h-4 w-4" /> My profile
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/settings">
-                  <Settings className="mr-2 h-4 w-4" /> Settings & notifications
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => {
-                  actions.signOut();
-                  navigate({ to: "/auth" });
-                }}
-              >
-                <LogOut className="mr-2 h-4 w-4" /> Sign out (demo)
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {state.signedIn ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="Your account" className="rounded-full">
+                  <MemberAvatar id={me.id} className="h-8 w-8" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <span className="block text-sm font-medium">{me.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {state.account?.email ?? me.headline}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/members/$memberId" params={{ memberId: me.id }}>
+                    <User className="mr-2 h-4 w-4" /> My profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/settings">
+                    <Settings className="mr-2 h-4 w-4" /> Settings & notifications
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={async () => {
+                    await actions.signOut();
+                    navigate({ to: "/" });
+                  }}
+                >
+                  <LogOut className="mr-2 h-4 w-4" /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex">
+              <Link to="/auth">Sign in</Link>
+            </Button>
+          )}
 
           <button
             type="button"
@@ -168,9 +183,15 @@ export function SiteNav() {
       {open ? (
         <nav className="flex flex-col gap-4 border-t border-border bg-background px-4 py-4 lg:hidden">
           {items}
-          <Link to="/settings" className={linkCls} onClick={() => setOpen(false)}>
-            Settings
-          </Link>
+          {state.signedIn ? (
+            <Link to="/settings" className={linkCls} onClick={() => setOpen(false)}>
+              Settings
+            </Link>
+          ) : (
+            <Link to="/auth" className={linkCls} onClick={() => setOpen(false)}>
+              Sign in
+            </Link>
+          )}
         </nav>
       ) : null}
 
@@ -186,8 +207,8 @@ export function SiteFooter() {
         <div>
           <p className="font-hand text-2xl text-primary">OurYearbook</p>
           <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
-            A shared digital yearbook for one class at a time. Demo build — every person, photo and
-            story on this site is fictional sample content.
+            A shared digital yearbook for one class at a time. The Riverside book is fictional
+            sample content; your own class books are private to their members.
           </p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">

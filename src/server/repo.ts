@@ -1,6 +1,13 @@
 import { getBindings, type D1Database } from "./env";
-import { ensureDatabase } from "./schema";
-import { startSession } from "./auth";
+import { assertSchema } from "./schema";
+import {
+  startSession,
+  endAllSessions,
+  consumeRateLimit,
+  clientFingerprint,
+  countSessions,
+} from "./auth";
+import { hashPassword, verifyPassword, passwordProblem, fakeVerify } from "./password";
 import type {
   Bootstrap,
   ClassInput,
@@ -9,6 +16,7 @@ import type {
   MemoryPatch,
   PrefsPatch,
   ProfilePatch,
+  ReportInput,
 } from "@/lib/api-types";
 import type {
   ClassSpace,
@@ -38,6 +46,10 @@ type UserRow = {
   joined_at: string;
   show_in_directory: number;
   quote: string | null;
+  password_hash?: string | null;
+  password_salt?: string | null;
+  email_verified_at?: string | null;
+  created_at?: string | null;
 };
 
 type ClassRow = {
@@ -51,6 +63,9 @@ type ClassRow = {
   created_by: string;
   created_at: string;
   chapters: string;
+  is_sample?: number | null;
+  invite_expires_at?: string | null;
+  invite_revoked_at?: string | null;
 };
 
 type MembershipRow = {
@@ -151,6 +166,9 @@ const toClass = (r: ClassRow): ClassSpace => ({
   createdBy: r.created_by,
   createdAt: r.created_at,
   chapters: parseJson<YearChapter[]>(r.chapters, []),
+  isSample: r.is_sample === 1,
+  ...(r.invite_expires_at ? { inviteExpiresAt: r.invite_expires_at } : {}),
+  ...(r.invite_revoked_at ? { inviteRevokedAt: r.invite_revoked_at } : {}),
 });
 
 const toMembership = (r: MembershipRow): Membership => ({
@@ -201,24 +219,35 @@ const toComment = (r: CommentRow): Comment => ({
 
 const placeholders = (n: number) => Array.from({ length: n }, () => "?").join(",");
 
-export async function bootstrap(userId: string, signedIn: boolean): Promise<Bootstrap> {
+export async function bootstrap(userId: string | null, signedIn: boolean): Promise<Bootstrap> {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
 
-  const [meRow, prefRow] = await Promise.all([
-    db.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first<UserRow>(),
-    db.prepare("SELECT * FROM prefs WHERE user_id = ?").bind(userId).first<PrefsRow>(),
-  ]);
+  const [meRow, prefRow] = userId
+    ? await Promise.all([
+        db.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first<UserRow>(),
+        db.prepare("SELECT * FROM prefs WHERE user_id = ?").bind(userId).first<PrefsRow>(),
+      ])
+    : [null, null];
 
-  const classRows = await db
-    .prepare(
-      `SELECT c.* FROM classes c
-       JOIN memberships m ON m.class_id = c.id
-       WHERE m.user_id = ?
-       ORDER BY c.created_at ASC`,
-    )
-    .bind(userId)
-    .all<ClassRow>();
+  /**
+   * Two kinds of book end up in the payload: the ones this person belongs to,
+   * and the read-only sample book that anybody may browse. Nothing else — a
+   * visitor never sees another class's pages.
+   */
+  const classRows = userId
+    ? await db
+        .prepare(
+          `SELECT c.* FROM classes c
+           WHERE c.is_sample = 1
+              OR EXISTS (SELECT 1 FROM memberships m WHERE m.class_id = c.id AND m.user_id = ?)
+           ORDER BY c.created_at ASC`,
+        )
+        .bind(userId)
+        .all<ClassRow>()
+    : await db
+        .prepare("SELECT * FROM classes WHERE is_sample = 1 ORDER BY created_at ASC")
+        .all<ClassRow>();
 
   const classes = classRows.results.map(toClass);
   const classIds = classes.map((c) => c.id);
@@ -252,7 +281,7 @@ export async function bootstrap(userId: string, signedIn: boolean): Promise<Boot
         .prepare(
           `SELECT s.* FROM stories s
            JOIN memories m ON m.id = s.memory_id
-           WHERE m.class_id IN (${inClause})`,
+           WHERE m.class_id IN (${inClause}) AND s.hidden = 0`,
         )
         .bind(...classIds)
         .all<StoryRow>(),
@@ -260,7 +289,7 @@ export async function bootstrap(userId: string, signedIn: boolean): Promise<Boot
         .prepare(
           `SELECT c.* FROM comments c
            JOIN memories m ON m.id = c.memory_id
-           WHERE m.class_id IN (${inClause})`,
+           WHERE m.class_id IN (${inClause}) AND c.hidden = 0`,
         )
         .bind(...classIds)
         .all<CommentRow>(),
@@ -291,10 +320,12 @@ export async function bootstrap(userId: string, signedIn: boolean): Promise<Boot
     );
   }
 
-  const letterRows = await db
-    .prepare("SELECT * FROM letters WHERE to_id = ? OR from_id = ? ORDER BY open_at ASC")
-    .bind(userId, userId)
-    .all<LetterRow>();
+  const letterRows = userId
+    ? await db
+        .prepare("SELECT * FROM letters WHERE to_id = ? OR from_id = ? ORDER BY open_at ASC")
+        .bind(userId, userId)
+        .all<LetterRow>()
+    : { results: [] as LetterRow[] };
 
   const now = today();
   letters = letterRows.results.map((row) => {
@@ -319,7 +350,7 @@ export async function bootstrap(userId: string, signedIn: boolean): Promise<Boot
 
   return {
     signedIn,
-    currentUserId: userId,
+    currentUserId: userId ?? "",
     members: me && !members.some((m) => m.id === me.id) ? [me, ...members] : members,
     classes,
     memberships,
@@ -335,6 +366,15 @@ export async function bootstrap(userId: string, signedIn: boolean): Promise<Boot
       showInDirectory:
         prefRow?.show_in_directory === 1 || (prefRow === null && (me?.showInDirectory ?? true)),
     },
+    account:
+      userId && meRow
+        ? {
+            email: meRow.email,
+            createdAt: meRow.created_at ?? meRow.joined_at,
+            emailVerified: Boolean(meRow.email_verified_at),
+            sessionCount: await countSessions(db, userId),
+          }
+        : null,
   };
 }
 
@@ -349,10 +389,29 @@ async function membershipOf(db: D1Database, userId: string, classId: string) {
     .first<{ role: string }>();
 }
 
-async function assertMember(db: D1Database, userId: string, classId: string) {
-  const row = await membershipOf(db, userId, classId);
-  if (!row) throw new Error("You're not a member of this class.");
-  return row.role === "owner" ? "owner" : "member";
+const SAMPLE_LOCKED =
+  "This is the sample yearbook — it stays read-only so everyone sees the same pages. Create your own class to start writing.";
+
+/**
+ * Every write goes through here. It answers three questions at once: does the
+ * class exist, is the caller a member, and is the class writable at all (the
+ * sample book never is).
+ */
+async function classGuard(db: D1Database, userId: string, classId: string) {
+  const row = await db
+    .prepare(
+      `SELECT c.is_sample, m.role
+         FROM classes c
+         LEFT JOIN memberships m ON m.class_id = c.id AND m.user_id = ?
+        WHERE c.id = ?`,
+    )
+    .bind(userId, classId)
+    .first<{ is_sample: number; role: string | null }>();
+
+  if (!row) throw new Error("That class no longer exists.");
+  if (row.is_sample === 1) throw new Error(SAMPLE_LOCKED);
+  if (!row.role) throw new Error("You're not a member of this class.");
+  return row.role === "owner" ? ("owner" as const) : ("member" as const);
 }
 
 async function classIdOfMemory(db: D1Database, memoryId: string) {
@@ -370,9 +429,9 @@ async function classIdOfMemory(db: D1Database, memoryId: string) {
 
 export async function addStory(userId: string, memoryId: string, text: string, photos: string[]) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   const classId = await classIdOfMemory(db, memoryId);
-  await assertMember(db, userId, classId);
+  await classGuard(db, userId, classId);
 
   const trimmed = text.trim();
   if (!trimmed) throw new Error("Write a few sentences first.");
@@ -402,9 +461,9 @@ export async function addStory(userId: string, memoryId: string, text: string, p
 
 export async function addComment(userId: string, memoryId: string, text: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   const classId = await classIdOfMemory(db, memoryId);
-  await assertMember(db, userId, classId);
+  await classGuard(db, userId, classId);
 
   const trimmed = text.trim();
   if (!trimmed) throw new Error("Write something first.");
@@ -420,7 +479,7 @@ export async function addComment(userId: string, memoryId: string, text: string)
 
 export async function deleteComment(userId: string, commentId: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   const row = await db
     .prepare("SELECT author_id FROM comments WHERE id = ?")
     .bind(commentId)
@@ -432,8 +491,8 @@ export async function deleteComment(userId: string, commentId: string) {
 
 export async function createMemory(userId: string, input: MemoryInput) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
-  await assertMember(db, userId, input.classId);
+  await assertSchema(db);
+  await classGuard(db, userId, input.classId);
 
   const title = input.title.trim();
   if (!title) throw new Error("Give the memory a title.");
@@ -506,14 +565,14 @@ export async function createMemory(userId: string, input: MemoryInput) {
 
 export async function updateMemory(userId: string, memoryId: string, patch: MemoryPatch) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   const row = await db
     .prepare("SELECT class_id, created_by FROM memories WHERE id = ?")
     .bind(memoryId)
     .first<{ class_id: string; created_by: string }>();
   if (!row) throw new Error("That memory no longer exists.");
 
-  const role = await assertMember(db, userId, row.class_id);
+  const role = await classGuard(db, userId, row.class_id);
   if (row.created_by !== userId && role !== "owner") {
     throw new Error("Only the classmate who added this memory, or the class owner, can edit it.");
   }
@@ -540,9 +599,18 @@ export async function updateMemory(userId: string, memoryId: string, patch: Memo
     .run();
 }
 
+/** How long an invite link stays usable before the owner has to send a new one. */
+const INVITE_DAYS = 90;
+
+const addDays = (days: number) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
 export async function createClass(userId: string, input: ClassInput) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
 
   const school = input.school.trim();
   if (!school) throw new Error("Add the school name.");
@@ -553,6 +621,7 @@ export async function createClass(userId: string, input: ClassInput) {
   const id = uid("class");
   const token = uid("invite");
   const now = today();
+  const expiresAt = addDays(INVITE_DAYS);
   const space: ClassSpace = {
     id,
     title: input.title.trim() || `${school} · Class of ${input.classOf}`,
@@ -564,13 +633,14 @@ export async function createClass(userId: string, input: ClassInput) {
     createdBy: userId,
     createdAt: now,
     chapters: [],
+    inviteExpiresAt: expiresAt,
   };
 
   await db.batch([
     db
       .prepare(
-        `INSERT INTO classes (id, title, school, class_of, cover, privacy, invite_token, created_by, created_at, chapters)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO classes (id, title, school, class_of, cover, privacy, invite_token, created_by, created_at, chapters, invite_expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         space.id,
@@ -583,6 +653,7 @@ export async function createClass(userId: string, input: ClassInput) {
         space.createdBy,
         space.createdAt,
         "[]",
+        expiresAt,
       ),
     db
       .prepare(
@@ -591,19 +662,93 @@ export async function createClass(userId: string, input: ClassInput) {
       .bind(uid("ms"), id, userId, now),
   ]);
 
-  return { id, inviteToken: token };
+  return { id, inviteToken: token, inviteExpiresAt: expiresAt };
 }
 
-export async function joinClass(userId: string, token: string) {
+/**
+ * Minimal, token-gated view of a class so an invitee can see what they were
+ * invited to *before* joining. Only fields that are already on the invite card
+ * are exposed, and only while the link is still valid.
+ */
+export async function invitePreview(token: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
 
   const norm = token.trim().split("/").filter(Boolean).pop() ?? "";
+  if (!norm) return null;
+
   const row = await db
-    .prepare("SELECT id FROM classes WHERE invite_token = ? OR id = ?")
-    .bind(norm, norm)
-    .first<{ id: string }>();
+    .prepare(
+      `SELECT id, title, school, class_of, cover, is_sample,
+              invite_expires_at, invite_revoked_at
+         FROM classes WHERE invite_token = ?`,
+    )
+    .bind(norm)
+    .first<{
+      id: string;
+      title: string;
+      school: string;
+      class_of: number;
+      cover: string;
+      is_sample: number;
+      invite_expires_at: string | null;
+      invite_revoked_at: string | null;
+    }>();
+
+  if (!row || row.is_sample === 1) return null;
+  if (row.invite_revoked_at) return null;
+  if (row.invite_expires_at && row.invite_expires_at < today()) return null;
+
+  const [members, memories] = await Promise.all([
+    db
+      .prepare("SELECT COUNT(*) AS n FROM memberships WHERE class_id = ?")
+      .bind(row.id)
+      .first<{ n: number }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM memories WHERE class_id = ?").bind(row.id).first<{ n: number }>(),
+  ]);
+
+  return {
+    classId: row.id,
+    title: row.title,
+    school: row.school,
+    classOf: row.class_of,
+    cover: row.cover,
+    memberCount: members?.n ?? 0,
+    memoryCount: memories?.n ?? 0,
+    ...(row.invite_expires_at ? { expiresAt: row.invite_expires_at } : {}),
+  };
+}
+
+/**
+ * Joining is only possible with the invite token — never with the class id,
+ * which appears in every URL. Expired and revoked links are refused, and the
+ * sample book can't be joined at all.
+ */
+export async function joinClass(userId: string, token: string) {  const { DB: db } = getBindings();
+  await assertSchema(db);
+
+  const norm = token.trim().split("/").filter(Boolean).pop() ?? "";
+  if (!norm) throw new Error("That invite link doesn't match a class.");
+
+  const row = await db
+    .prepare(
+      `SELECT id, is_sample, invite_expires_at, invite_revoked_at
+         FROM classes WHERE invite_token = ?`,
+    )
+    .bind(norm)
+    .first<{
+      id: string;
+      is_sample: number;
+      invite_expires_at: string | null;
+      invite_revoked_at: string | null;
+    }>();
+
   if (!row) throw new Error("That invite link doesn't match a class.");
+  if (row.is_sample === 1) throw new Error(SAMPLE_LOCKED);
+  if (row.invite_revoked_at) throw new Error("The class owner cancelled this invite link.");
+  if (row.invite_expires_at && row.invite_expires_at < today()) {
+    throw new Error("This invite link expired. Ask the class owner for a new one.");
+  }
 
   await db
     .prepare(
@@ -615,9 +760,39 @@ export async function joinClass(userId: string, token: string) {
   return row.id;
 }
 
+/** Owner-only: issue a fresh link (new token, new 90-day window). */
+export async function rotateInvite(userId: string, classId: string) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+  const role = await classGuard(db, userId, classId);
+  if (role !== "owner") throw new Error("Only the class owner can change the invite link.");
+
+  const token = uid("invite");
+  const expiresAt = addDays(INVITE_DAYS);
+  await db
+    .prepare(
+      "UPDATE classes SET invite_token = ?, invite_expires_at = ?, invite_revoked_at = NULL WHERE id = ?",
+    )
+    .bind(token, expiresAt, classId)
+    .run();
+  return { inviteToken: token, inviteExpiresAt: expiresAt };
+}
+
+/** Owner-only: kill the current link without issuing a new one. */
+export async function revokeInvite(userId: string, classId: string) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+  const role = await classGuard(db, userId, classId);
+  if (role !== "owner") throw new Error("Only the class owner can change the invite link.");
+  await db
+    .prepare("UPDATE classes SET invite_revoked_at = ? WHERE id = ?")
+    .bind(today(), classId)
+    .run();
+}
+
 export async function updateProfile(userId: string, patch: ProfilePatch) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
 
   const sets: string[] = [];
   const values: unknown[] = [];
@@ -656,8 +831,8 @@ export async function updateProfile(userId: string, patch: ProfilePatch) {
 
 export async function createLetter(userId: string, input: LetterInput) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
-  await assertMember(db, userId, input.classId);
+  await assertSchema(db);
+  await classGuard(db, userId, input.classId);
 
   const recipient = await membershipOf(db, input.toId, input.classId);
   if (!recipient) throw new Error("That classmate isn't in this class.");
@@ -679,7 +854,7 @@ export async function createLetter(userId: string, input: LetterInput) {
 
 export async function updateLetter(userId: string, id: string, patch: { body: string; openAt: string; tellRecipient: boolean }) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
 
   const row = await db
     .prepare("SELECT from_id, open_at, revoked_at FROM letters WHERE id = ?")
@@ -702,7 +877,7 @@ export async function updateLetter(userId: string, id: string, patch: { body: st
 
 export async function revokeLetter(userId: string, id: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   const row = await db
     .prepare("SELECT from_id, open_at FROM letters WHERE id = ?")
     .bind(id)
@@ -715,7 +890,7 @@ export async function revokeLetter(userId: string, id: string) {
 
 export async function markLetterRead(userId: string, id: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   await db
     .prepare("UPDATE letters SET read_at = ? WHERE id = ? AND to_id = ?")
     .bind(today(), id, userId)
@@ -728,7 +903,7 @@ export async function markLetterRead(userId: string, id: string) {
  */
 export async function openLetter(userId: string, id: string, asOf?: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
   const row = await db
     .prepare("SELECT * FROM letters WHERE id = ? AND (to_id = ? OR from_id = ?)")
     .bind(id, userId, userId)
@@ -750,7 +925,7 @@ export async function openLetter(userId: string, id: string, asOf?: string) {
 
 export async function updatePrefs(userId: string, patch: PrefsPatch) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
 
   await db
     .prepare(
@@ -776,34 +951,219 @@ export async function updatePrefs(userId: string, patch: PrefsPatch) {
 /* auth                                                                */
 /* ------------------------------------------------------------------ */
 
-export async function signIn(email: string, name?: string) {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmail(raw: string) {
+  const email = raw.trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 254) {
+    throw new Error("Enter a valid email address.");
+  }
+  return email;
+}
+
+const randomTone = () => Math.floor(Math.random() * 5) + 1;
+
+export async function signUp(email: string, password: string, name?: string) {
   const { DB: db } = getBindings();
-  await ensureDatabase(db);
+  await assertSchema(db);
+  await consumeRateLimit(db, `signup:${clientFingerprint()}`, 20, 60 * 60);
 
-  const normalized = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new Error("Enter a valid email address.");
+  const normalized = normalizeEmail(email);
+  const problem = passwordProblem(password);
+  if (problem) throw new Error(problem);
 
-  let row = await db.prepare("SELECT * FROM users WHERE email = ?").bind(normalized).first<UserRow>();
+  const existing = await db
+    .prepare("SELECT id, password_hash FROM users WHERE email = ?")
+    .bind(normalized)
+    .first<{ id: string; password_hash: string | null }>();
 
-  if (!row) {
-    const id = uid("user");
-    const display = (name?.trim() || normalized.split("@")[0] || "Classmate").slice(0, 60);
-    const now = today();
-    await db
-      .prepare(
-        `INSERT INTO users (id, email, name, tone, headline, bio, city, joined_at, show_in_directory)
-         VALUES (?, ?, ?, ?, ?, '', '', ?, 1)`,
-      )
-      .bind(id, normalized, display, Math.floor(Math.random() * 5) + 1, "New here", now)
-      .run();
-    await db
-      .prepare("INSERT OR IGNORE INTO prefs (user_id, show_in_directory) VALUES (?, 1)")
-      .bind(id)
-      .run();
-    row = await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first<UserRow>();
+  if (existing) {
+    if (!existing.password_hash) {
+      throw new Error("That address belongs to a sample profile. Please use a different email.");
+    }
+    throw new Error("An account with this email already exists. Sign in instead.");
   }
 
-  if (!row) throw new Error("Could not create that account.");
+  const { hash, salt } = await hashPassword(password);
+  const id = uid("user");
+  const display = (name?.trim() || normalized.split("@")[0] || "Classmate").slice(0, 60);
+  const stamp = new Date().toISOString();
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO users
+           (id, email, name, tone, headline, bio, city, joined_at, show_in_directory,
+            password_hash, password_salt, created_at)
+         VALUES (?, ?, ?, ?, '', '', '', ?, 1, ?, ?, ?)`,
+      )
+      .bind(id, normalized, display, randomTone(), today(), hash, salt, stamp),
+    db.prepare("INSERT OR IGNORE INTO prefs (user_id, show_in_directory) VALUES (?, 1)").bind(id),
+  ]);
+
+  await startSession(db, id);
+  return { userId: id, name: display };
+}
+
+export async function signIn(email: string, password: string) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+
+  const normalized = normalizeEmail(email);
+  // Two windows: one per account (stops targeted guessing) and one per IP
+  // (stops a single machine spraying many accounts).
+  await consumeRateLimit(db, `signin:${normalized}`, 10, 15 * 60);
+  await consumeRateLimit(db, `signin-ip:${clientFingerprint()}`, 40, 15 * 60);
+
+  const row = await db.prepare("SELECT * FROM users WHERE email = ?").bind(normalized).first<UserRow>();
+
+  if (!row) {
+    await fakeVerify(password);
+    throw new Error("Email or password is incorrect.");
+  }
+  if (!row.password_hash) {
+    throw new Error("That profile has no password yet. Create a new account with a different email.");
+  }
+
+  const ok = await verifyPassword(password, row.password_hash, row.password_salt ?? null);
+  if (!ok) throw new Error("Email or password is incorrect.");
+
   await startSession(db, row.id);
   return { userId: row.id, name: row.name };
+}
+
+/** Signs out every device, including this one. */
+export async function signOutEverywhere(userId: string) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+  await endAllSessions(db, userId);
+}
+
+/* ------------------------------------------------------------------ */
+/* reporting                                                           */
+/* ------------------------------------------------------------------ */
+
+const REPORT_REASONS = new Set(["harassment", "private-info", "not-class", "spam", "other"]);
+const HIDE_AFTER_REPORTS = 3;
+
+/**
+ * Content reports. Three distinct classmates reporting the same story or
+ * comment hides it from the book immediately; the row stays in D1 so nothing is
+ * destroyed before a human looks at it.
+ */
+export async function reportContent(userId: string, input: ReportInput) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+  await consumeRateLimit(db, `report:${userId}`, 20, 24 * 60 * 60);
+
+  if (!REPORT_REASONS.has(input.reason)) throw new Error("Pick a reason for the report.");
+  const note = (input.note ?? "").trim().slice(0, 500);
+
+  let classId: string | null = null;
+  let authorId: string | null = null;
+
+  if (input.targetType === "story") {
+    const row = await db
+      .prepare(
+        "SELECT s.author_id, m.class_id FROM stories s JOIN memories m ON m.id = s.memory_id WHERE s.id = ?",
+      )
+      .bind(input.targetId)
+      .first<{ author_id: string; class_id: string }>();
+    classId = row?.class_id ?? null;
+    authorId = row?.author_id ?? null;
+  } else if (input.targetType === "comment") {
+    const row = await db
+      .prepare(
+        "SELECT c.author_id, m.class_id FROM comments c JOIN memories m ON m.id = c.memory_id WHERE c.id = ?",
+      )
+      .bind(input.targetId)
+      .first<{ author_id: string; class_id: string }>();
+    classId = row?.class_id ?? null;
+    authorId = row?.author_id ?? null;
+  } else if (input.targetType === "memory") {
+    const row = await db
+      .prepare("SELECT created_by, class_id FROM memories WHERE id = ?")
+      .bind(input.targetId)
+      .first<{ created_by: string; class_id: string }>();
+    classId = row?.class_id ?? null;
+    authorId = row?.created_by ?? null;
+  } else {
+    const row = await db
+      .prepare(
+        `SELECT u.id FROM users u
+          JOIN memberships m ON m.user_id = u.id
+          JOIN classes c ON c.id = m.class_id
+         WHERE u.id = ? AND c.is_sample = 0 LIMIT 1`,
+      )
+      .bind(input.targetId)
+      .first<{ id: string }>();
+    authorId = row?.id ?? null;
+    classId = row?.id ? null : null;
+    if (!authorId) throw new Error("That person isn't in any of your classes.");
+  }
+
+  if (!classId) {
+    if (input.targetType === "member" && authorId) {
+      throw new Error("Profile reports need a class context. Report a post from that class instead.");
+    }
+    throw new Error("That content no longer exists.");
+  }
+
+  const sample = await db
+    .prepare("SELECT is_sample FROM classes WHERE id = ?")
+    .bind(classId)
+    .first<{ is_sample: number }>();
+  if (sample?.is_sample === 1) {
+    throw new Error("The sample yearbook is fictional — there's nothing to report.");
+  }
+
+  await classGuard(db, userId, classId);
+  if (authorId === userId) throw new Error("You can't report your own post.");
+
+  const duplicate = await db
+    .prepare(
+      `SELECT id FROM reports
+        WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND status = 'open'`,
+    )
+    .bind(userId, input.targetType, input.targetId)
+    .first<{ id: string }>();
+  if (duplicate) throw new Error("You already reported this — it's with the class owner.");
+
+  await db
+    .prepare(
+      `INSERT INTO reports (id, reporter_id, target_type, target_id, reason, note, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`,
+    )
+    .bind(
+      uid("report"),
+      userId,
+      input.targetType,
+      input.targetId,
+      input.reason,
+      note || null,
+      new Date().toISOString(),
+    )
+    .run();
+
+  const tally = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT reporter_id) AS n FROM reports
+        WHERE target_type = ? AND target_id = ? AND status = 'open'`,
+    )
+    .bind(input.targetType, input.targetId)
+    .first<{ n: number }>();
+  const reports = tally?.n ?? 0;
+
+  let hidden = false;
+  if (reports >= HIDE_AFTER_REPORTS) {
+    if (input.targetType === "story") {
+      await db.prepare("UPDATE stories SET hidden = 1 WHERE id = ?").bind(input.targetId).run();
+      hidden = true;
+    } else if (input.targetType === "comment") {
+      await db.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(input.targetId).run();
+      hidden = true;
+    }
+  }
+
+  return { reports, hidden };
 }

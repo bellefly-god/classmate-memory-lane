@@ -24,6 +24,7 @@ import { formatDate, formatEventRange, plural } from "@/lib/format";
 export const Route = createFileRoute("/classes/$classId/years/$year")({
   head: ({ params }) => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: `${params.year} chapter | OurYearbook` },
       {
         name: "description",

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useMemo, useState } from "react";
 import { ArrowLeft, CalendarClock, Lock, PenLine, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/letters/new")({
   }),
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "Write a future letter | OurYearbook" },
       {
         name: "description",
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/letters/new")({
       },
     ],
   }),
-  component: NewLetter,
+  component: gate("Writing a letter", NewLetter),
 });
 
 const inYears = (n: number) => {

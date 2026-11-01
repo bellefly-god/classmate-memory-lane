@@ -12,7 +12,7 @@
 | 路由 | 页面 | 关键交互 |
 |---|---|---|
 | `/` | 营销欢迎页 | 建班、凭邀请加入、预览示例班级 |
-| `/auth` | 登录/注册 | 邮箱校验、切换登录/注册、建立服务端会话 |
+| `/auth` | 登录/注册 | 邮箱 + 密码（≥10 位，PBKDF2 存哈希）、切换登录/注册、登录后回到原页面 |
 | `/classes` | 我的班级 | 班级封面卡、本月周年回顾、最近新增、邀请码加入弹窗 |
 | `/classes/new` | 创建班级 | 学校/年份/书名/封面（含上传到 R2）/隐私，成功后生成可复制邀请链接 |
 | `/join/:token` | 邀请加入 | 校验 token、确认昵称、加入班级 |
@@ -38,10 +38,10 @@
 ```
 
 - **`src/lib/api.ts`**：所有 `createServerFn` 都在这里，客户端只 import 这一层。真正的服务端代码（`src/server/**`）在 handler 内部用动态 `import()` 引入，因此不会进客户端包，也绕开了 TanStack Start 对 `**/server/**` 的客户端导入保护。
-- **`src/server/schema.ts`**：建表 + 一次性写入演示数据。D1 的 `exec()` 处理多语句 DDL 会报 `incomplete input`，所以这里按语句拆分逐条执行；同样的语句也导出在 `migrations/0001_init.sql` 供 `wrangler d1 execute` 使用。
-- **`src/server/auth.ts`**：`oy_session` 会话 cookie（HttpOnly / Secure / SameSite=Lax）。首次访问自动开一个 demo 会话，登出后写 `oy_guest=1`，避免被立刻重新登入。
+- **`src/server/schema.ts`**：**不再在运行时建表或灌数据**。表结构由 `migrations/*.sql` 管理，`assertSchema()` 只做一次廉价的「迁移是否已应用」检查，缺表时抛出可读错误。
+- **`src/server/auth.ts`**：`oy_session` 会话 cookie（HttpOnly / Secure / SameSite=Lax，30 天滑动 + 180 天绝对上限）。**未登录就是未登录**——不会替访客创建任何账号。另有基于 D1 的固定窗口限流（注册 20/时/IP、登录 10/15 分/账号 + 40/15 分/IP）。
 - **`src/server/repo.ts`**：所有读写与鉴权。`bootstrap()` 返回整份快照；未解锁的信件在服务端就把 `body` 摘掉，前端拿不到正文。
-- **`src/server/media.ts`**：`storePhoto()` 校验 `data:image/*` 且 ≤5MB 后写 R2；`serveMedia()` 负责 ETag/304、immutable 缓存与路径穿越防护。
+- **`src/server/media.ts`**：`storePhoto()` 校验 `data:image/*`、≤5MB、并**按魔数校验真实文件头**（JPEG/PNG/WebP/AVIF）后写 R2；`reserveUploadQuota()` 限制每人每天 40 张 / 40MB；`serveMedia()` 负责 ETag/304、immutable 缓存与路径穿越防护。
 - **静态资源 vs R2**：示例照片随应用发布在 `public/media/demo/*`，由 Cloudflare 静态资源层直接返回；只有用户上传的 `/media/uploads/*` 会进 Worker 再到 R2。
 
 ## 组件结构
@@ -51,16 +51,17 @@ src/
   lib/
     yearbook-data.ts   # 类型 + 虚构种子数据（8 位同学 / 7 个事件 / 3 个年份 / 4 封信）
     store.tsx          # StoreProvider：服务端快照 + 乐观更新 + 变更后重新拉取
-    api.ts             # 18 个 server function（读写 D1 / R2）
+    api.ts             # 25 个 server function（读写 D1 / R2）
     api-types.ts       # 前后端共用的输入/输出类型
     reveal.ts          # 滚动揭示（IntersectionObserver + 滚动兜底）
     format.ts          # 事件日期区间、倒计时、单复数等格式化
     image.ts           # 浏览器端图片压缩（上传前降采样）
   server/
     env.ts             # D1/R2 绑定的最小类型与读取
-    schema.ts          # DDL + 演示数据 seed
-    auth.ts            # 会话 cookie / viewer 解析
-    repo.ts            # 查询与写操作、权限校验
+    schema.ts          # 迁移就绪检查（不再运行时建表）
+    password.ts        # PBKDF2 哈希 / 校验（WebCrypto）
+    auth.ts            # 会话 cookie、滑动续期、限流
+    repo.ts            # 查询与写操作、成员鉴权、示例班级只读、举报
     media.ts           # R2 读写
     ctx.ts             # serverCtx / writeCtx
   components/yearbook/
@@ -90,29 +91,32 @@ src/
 - `IntersectionObserver` 之外还有一层滚动兜底扫描：锚点跳转或快速滑动可能让元素整帧跳过视口，兜底保证任何 `will-animate` 元素一旦到达视口上方就立刻显示，不会永久留白。
 - 隐藏起始态写在 `@media (prefers-reduced-motion: no-preference)` 内，所以「减少动效」用户拿到的是完整静态页面，而不是空白。
 
-## 演示状态怎么切
+## 账号与可见性
 
-数据在 D1 里，换浏览器、换设备看到的是同一份。示例班级的 8 位同学、7 个事件、4 封信都是虚构内容。
+- **未登录访客**：只能看 `/`、`/auth` 和示例班级 `riverside-2023`（`classes.is_sample = 1`）。示例班级对所有人只读——服务端 `classGuard()` 会拒绝任何写入。
+- **已登录用户**：看到自己加入的班级 + 示例班级。别人建的班在 bootstrap 里根本不会出现，直接拼 URL 也只会拿到「This yearbook isn't available」。
+- **加入班级**：只能用邀请 token（`/join/:token`），不能用班级 id；链接 90 天过期，班级所有者可随时「Issue a new link」或「Cancel this link」。
+- **示例数据**：`riverside-2023` 的 8 位同学、7 个事件、4 封信都是虚构内容，永远只读。
 
 | 想看的状态 | 怎么触发 |
 |---|---|
-| 信件未解锁 / 已解锁 | 种子数据自带两种状态：Sophia 的信已解锁，另外两封仍在封存 |
-| 空班级 | `/classes/new` 建一个新班，进入后是空状态 |
-| 无照片 / 无评论的回忆 | 创建回忆时不选照片 |
-| 非成员浏览 | 用 `/join/:token` 前先访问班级页，会显示访客提示条 |
-| 重复事件提示 | `/memories/new` 输入接近已有标题时出现 |
-| 上传失败重试 | 选择超大（>12MB）或非图片文件 |
-| 删除自己的内容 | 评论区自己的评论显示 Delete |
-| 隐私：隐藏名录 | `/settings` 关闭「Show me in the class directory」后看名录页 |
+| 访客视角 | 无痕窗口打开 `/`，或直接看 `/classes/riverside-2023` |
+| 登录墙 | 无痕窗口打开 `/classes`、`/settings`、`/letters` |
+| 空班级 | 注册后 `/classes/new` 建一个新班 |
+| 邀请过期 / 撤销 | 班级页 → Invite Classmates → Cancel this link，再用旧链接打开 |
+| 非成员访问私有班级 | 退出登录后打开别人班级的 URL |
+| 信件未解锁 / 已解锁 | 种子数据自带两种状态：Sophia 的信已解锁，另外两封仍封存 |
+| 上传被拒 | 选一个改了后缀的非图片文件（魔数校验会拒绝），或当天传满 40 张 |
+| 举报自动隐藏 | 三个不同同学举报同一条评论后，该评论从书里消失（`hidden = 1`，数据仍在） |
 | 减少动效 | 系统开启「减少动态效果」后刷新，页面无位移、无缩放 |
 
-## 仍未做（P1）
+## 仍未做（需要外部账号或人工决策）
 
-- 密码 / 邮箱验证码登录、多账号切换（当前用邮箱标识账号，首次访问自动进入 demo 会话）
-- 邮件投递：周年提醒、信件解锁任务、退订与授权日志（开关已落库，默认关闭，只是不发信）
-- 邀请 token 的有效期与撤销、班级管理员审核
-- 屏蔽 / 举报的服务端审核流
-- 账号删除（导出已可用）
+- **邮件投递**：周年提醒、信件解锁通知、退订、发信日志。开关已落库、默认关闭，但一封邮件都不会发——需要先有 Resend/Postmark 账号与 SPF/DKIM/DMARC。
+- **密码重置**：没有邮件通道就没有重置链接，忘记密码的账号目前无法找回。
+- **账号删除**：导出 JSON 已可用，删除还没做。
+- **举报审核台**：三条举报会自动隐藏内容，但没有给班级所有者看的审核页面（数据在 `reports` 表里）。
+- **自定义域名、监控告警、D1 定时备份**：都在 Cloudflare 侧操作。
 
 ## 开发与部署
 
@@ -121,18 +125,28 @@ bun install
 bun run dev                              # 纯前端开发（无绑定，自动回落到内置种子数据）
 bunx tsc --noEmit                        # 类型检查
 bun run build                            # 产出 Cloudflare Worker 到 .output/
-bunx wrangler d1 execute ouryearbook-db --remote --file=migrations/0001_init.sql   # 建表
+bunx wrangler d1 execute ouryearbook-db --remote --file=migrations/0001_init.sql                 # 建表
+bunx wrangler d1 execute ouryearbook-db --remote --file=migrations/0002_accounts_and_invites.sql # 账号 / 邀请
+bunx wrangler d1 execute ouryearbook-db --remote --file=migrations/0003_launch_hardening.sql     # 限流 / 配额 / 举报
 bunx wrangler deploy --config .output/server/wrangler.json                          # 部署
 ```
 
 `wrangler.jsonc` 声明 `DB`（D1）与 `MEDIA`（R2）两个绑定；`bun run build` 时 nitro 会把它们合并进 `.output/server/wrangler.json`，部署请以该文件为准。想本地连真实绑定，用 `bun run build && bunx wrangler dev --config .output/server/wrangler.json`。
 
-回归脚本（需要 Playwright）：
+回归脚本（需要 Playwright，`/opt/homebrew/opt/python@3.14/bin/python3.14`）：
 
 ```sh
-python3.14 scripts/smoke-live.py    # 15 条路由 × 1440/390：状态码、溢出、坏图、运行时错误
-python3.14 scripts/e2e-d1.py        # 评论写 D1 + 照片写 R2，换全新浏览器上下文仍可见
-python3.14 scripts/qa-motion.py     # 揭示是否真的播放、是否卡住、减少动效是否降级
+python3.14 scripts/smoke-live.py     # 14 条路由 × 1440/390：状态码、h1、溢出、坏图、运行时错误
+python3.14 scripts/e2e-auth.py       # 注册/登录/退出、匿名与跨账号隔离、邀请轮换、示例书只读（21 项）
+python3.14 scripts/e2e-d1.py         # 评论+故事+照片换一个浏览器档案（同账号）仍可见 → 证明落的是 D1/R2
+python3.14 scripts/e2e-journey.py    # 建班→回忆+照片→改→邀请第二人加入→写信→改偏好→刷新全在
+python3.14 scripts/qa-motion.py      # 揭示是否真的播放、是否卡住、减少动效是否降级、390 是否溢出
+```
+
+脚本会在线上创建带 `@example.com` 的测试账号和班级，跑完清理：
+
+```sh
+bunx wrangler d1 execute ouryearbook-db --remote --file=scripts/cleanup-qa.sql
 ```
 
 ## 关于 Lovable

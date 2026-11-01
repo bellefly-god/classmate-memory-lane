@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { Bell, Download, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { formatDate } from "@/lib/format";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "Settings & notifications | OurYearbook" },
       {
         name: "description",
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/settings")({
       },
     ],
   }),
-  component: Settings,
+  component: gate("Your settings", Settings),
 });
 
 function Row({
@@ -72,6 +74,11 @@ function Settings() {
         <section className="mt-10 border border-border bg-card px-6">
           <div className="border-b border-border py-5">
             <p className="text-sm font-medium">Your account</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {state.account?.email ?? "—"} · joined {formatDate(me.joinedAt)} ·{" "}
+              {state.account?.sessionCount ?? 1} active session
+              {(state.account?.sessionCount ?? 1) === 1 ? "" : "s"}
+            </p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="s-name">Display name</Label>
@@ -93,8 +100,8 @@ function Settings() {
               </div>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Demo session · {myClasses.length} class{myClasses.length === 1 ? "" : "es"} · joined{" "}
-              {formatDate(me.joinedAt)}
+              {myClasses.length} class{myClasses.length === 1 ? "" : "es"} · your email address is
+              never shown to other classmates.
             </p>
           </div>
 
@@ -106,7 +113,7 @@ function Settings() {
               checked={state.prefs.anniversaryEmails}
               onCheckedChange={(v) => {
                 actions.updatePrefs({ anniversaryEmails: v });
-                toast(v ? "Anniversary emails on (demo)." : "Anniversary emails off.");
+                toast(v ? "Anniversary emails on." : "Anniversary emails off.");
               }}
               aria-label="Anniversary look-back emails"
             />
@@ -120,7 +127,7 @@ function Settings() {
               checked={state.prefs.letterEmails}
               onCheckedChange={(v) => {
                 actions.updatePrefs({ letterEmails: v });
-                toast(v ? "Letter reminders on (demo)." : "Letter reminders off.");
+                toast(v ? "Letter reminders on." : "Letter reminders off.");
               }}
               aria-label="Future letter email reminders"
             />
@@ -128,7 +135,7 @@ function Settings() {
 
           <Row
             title="Email rhythm"
-            description="How often the class may email you at most. Nothing is sent in this prototype."
+            description="How often the class may email you at most. Nothing is sent yet — delivery is not switched on in this build."
           >
             <select
               value={state.prefs.frequency}
@@ -168,6 +175,21 @@ function Settings() {
               <Download /> Export
             </Button>
           </Row>
+          <Row
+            title="Sign out of every device"
+            description="Ends this session and every other one, including phones you no longer use. You'll need your password to come back."
+          >
+            <Button
+              variant="outline"
+              onClick={async () => {
+                await actions.signOutAll();
+                toast("Signed out everywhere.");
+                navigate({ to: "/" });
+              }}
+            >
+              <LogOut /> Sign out everywhere
+            </Button>
+          </Row>
         </section>
 
         <div className="mt-10 flex flex-wrap gap-3">
@@ -183,9 +205,9 @@ function Settings() {
           </Button>
           <Button
             variant="ghost"
-            onClick={() => {
-              actions.signOut();
-              navigate({ to: "/auth" });
+            onClick={async () => {
+              await actions.signOut();
+              navigate({ to: "/" });
             }}
           >
             <LogOut /> Sign out
@@ -196,13 +218,14 @@ function Settings() {
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <p className="text-muted-foreground">
             No marketing email, no reminders and no anniversary note is ever sent without one of
-            these switches on. In production every send is logged with the consent that allowed it.
+            these switches on. Both default to off.
           </p>
         </div>
 
         <DemoNote className="mt-6">
-          Preferences and profile edits are saved to Cloudflare D1 the moment you change them.
-          Password-based sign-in, email delivery and account deletion arrive with the email backend.
+          Profile and preference changes are saved to Cloudflare D1 as you type. Still missing in
+          this build: password reset by email, email delivery, account deletion and a moderation
+          queue for reports.
         </DemoNote>
       </PageShell>
 

@@ -1,4 +1,5 @@
 import type {
+  Account,
   ClassSpace,
   Comment,
   FutureLetter,
@@ -20,6 +21,7 @@ export type Bootstrap = {
   memories: Memory[];
   letters: FutureLetter[];
   prefs: NotificationPreference;
+  account: Account | null;
 };
 
 export type MemoryInput = {
@@ -70,4 +72,11 @@ export type LetterInput = {
 
 export type PrefsPatch = Partial<NotificationPreference>;
 
-export type { YearChapter, Photo, Story, Comment };
+export type ReportInput = {
+  targetType: "story" | "comment" | "memory" | "member";
+  targetId: string;
+  reason: "harassment" | "private-info" | "not-class" | "spam" | "other";
+  note?: string | null;
+};
+
+export type { YearChapter, Photo, Story, Comment, Account };

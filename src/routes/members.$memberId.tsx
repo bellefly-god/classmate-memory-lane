@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useState } from "react";
 import { ArrowRight, CalendarDays, EyeOff, MapPin, Pencil, Quote } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ import { formatDate, plural } from "@/lib/format";
 export const Route = createFileRoute("/members/$memberId")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "A classmate | OurYearbook" },
       {
         name: "description",
@@ -29,7 +31,7 @@ export const Route = createFileRoute("/members/$memberId")({
       },
     ],
   }),
-  component: MemberProfile,
+  component: gate("Classmate profiles", MemberProfile),
 });
 
 const backdrops = [
@@ -324,7 +326,7 @@ function MemberProfile() {
                   showInDirectory: listed,
                 });
                 setEditing(false);
-                toast("Profile updated (demo).");
+                toast("Profile updated.");
               }}
             >
               Save changes

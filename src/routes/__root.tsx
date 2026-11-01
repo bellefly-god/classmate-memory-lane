@@ -18,6 +18,12 @@ import { StoreProvider } from "@/lib/store";
 import { useScrollReveal } from "@/lib/reveal";
 import type { Bootstrap } from "@/lib/api-types";
 
+/**
+ * Absolute URLs are required by link-preview scrapers. Change this one constant
+ * when the custom domain is pointed at the Worker.
+ */
+const SITE_URL = "https://ouryearbook.ariflim813.workers.dev";
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -101,11 +107,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "OurYearbook — A digital yearbook written by your class" },
       { name: "description", content: "A shared digital yearbook where classmates keep adding photos and stories, year after year." },
+      { property: "og:site_name", content: "OurYearbook" },
       { property: "og:title", content: "OurYearbook" },
       { property: "og:description", content: "A shared digital yearbook written by your whole class." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:image", content: `${SITE_URL}/media/demo/class-hero.jpg` },
+      { property: "og:image:width", content: "1600" },
+      { property: "og:image:height", content: "900" },
+      { property: "og:image:alt", content: "Classmates watching the sunset together" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:image", content: `${SITE_URL}/media/demo/class-hero.jpg` },
     ],
     links: [
       {

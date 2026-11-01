@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useState } from "react";
 import { ArrowRight, Check, Copy, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import { photos } from "@/lib/yearbook-data";
 export const Route = createFileRoute("/classes/new")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "Create a class yearbook | OurYearbook" },
       {
         name: "description",
@@ -20,7 +22,7 @@ export const Route = createFileRoute("/classes/new")({
       },
     ],
   }),
-  component: CreateClass,
+  component: gate("Creating a class", CreateClass),
 });
 
 const coverOptions = [

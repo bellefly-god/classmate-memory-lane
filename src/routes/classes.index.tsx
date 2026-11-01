@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useState } from "react";
 import { ArrowRight, CalendarHeart, Link2, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -37,6 +38,7 @@ import { formatDate, monthLong, plural } from "@/lib/format";
 export const Route = createFileRoute("/classes/")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "My classes | OurYearbook" },
       {
         name: "description",
@@ -44,7 +46,7 @@ export const Route = createFileRoute("/classes/")({
       },
     ],
   }),
-  component: MyClasses,
+  component: gate("Your class list", MyClasses),
 });
 
 function MyClasses() {

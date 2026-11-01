@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useState } from "react";
 import { ArrowRight, Check, Copy, MapPin, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import { plural } from "@/lib/format";
 export const Route = createFileRoute("/classes/$classId/classmates")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "Classmates | OurYearbook" },
       {
         name: "description",
@@ -25,7 +27,7 @@ export const Route = createFileRoute("/classes/$classId/classmates")({
       },
     ],
   }),
-  component: Classmates,
+  component: gate("The classmate list", Classmates),
 });
 
 const toneBg = [

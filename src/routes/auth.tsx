@@ -9,41 +9,83 @@ import { Kicker, Photo } from "@/components/yearbook/ui";
 import { useStore } from "@/lib/store";
 import { photos } from "@/lib/yearbook-data";
 
+type AuthSearch = { redirect?: string | undefined };
+
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): AuthSearch => ({
+    redirect: typeof search["redirect"] === "string" ? search["redirect"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Sign in | OurYearbook" },
       {
         name: "description",
-        content: "Sign in to your class yearbook. No password yet — your account is keyed to your email address.",
+        content: "Sign in to your class yearbook, or create an account to start one.",
       },
+      { name: "robots", content: "noindex" },
     ],
   }),
   component: AuthPage,
 });
 
+const MIN_PASSWORD = 10;
+
 function AuthPage() {
-  const { me, actions } = useStore();
+  const { state, actions } = useStore();
   const navigate = useNavigate();
+  const { redirect } = Route.useSearch();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [email, setEmail] = useState("alex@riverside.demo");
-  const [name, setName] = useState(me.name);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const done = () => {
+    if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+      // Full navigation so the new session cookie is used by the next SSR pass.
+      window.location.assign(redirect);
+      return;
+    }
+    navigate({ to: "/classes" });
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
-    setError("");
+    if (mode === "signup") {
+      if (password.length < MIN_PASSWORD) {
+        setError(`Use at least ${MIN_PASSWORD} characters for your password.`);
+        return;
+      }
+      if (password !== confirm) {
+        setError("The two passwords don't match.");
+        return;
+      }
+    } else if (!password) {
+      setError("Enter your password.");
+      return;
+    }
+
     setBusy(true);
-    const ok = await actions.signIn(email.trim(), mode === "signup" ? name : undefined);
+    const result =
+      mode === "signup"
+        ? await actions.signUp(email.trim(), password, name.trim() || undefined)
+        : await actions.signIn(email.trim(), password);
     setBusy(false);
-    if (!ok) return;
-    toast(mode === "signup" ? "Account ready. Welcome in." : "Signed in. Welcome back.");
-    navigate({ to: "/classes" });
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    toast(mode === "signup" ? "Account created. Welcome in." : "Signed in. Welcome back.");
+    done();
   };
 
   return (
@@ -73,8 +115,9 @@ function AuthPage() {
             {mode === "signin" ? "Welcome back to the book." : "Start a new book."}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            There is no password yet: your email address identifies your account, and everything you
-            add is saved to the class book in Cloudflare D1.
+            {mode === "signin"
+              ? "Your account only ever opens the classes you belong to."
+              : "One account, one class book. You can create the class right after signing up."}
           </p>
 
           <div className="mt-6 inline-flex rounded-full border border-border p-1 text-sm">
@@ -82,7 +125,10 @@ function AuthPage() {
               <button
                 key={m}
                 type="button"
-                onClick={() => setMode(m)}
+                onClick={() => {
+                  setMode(m);
+                  setError("");
+                }}
                 className={
                   mode === m
                     ? "rounded-full bg-primary px-4 py-1.5 text-primary-foreground"
@@ -104,9 +150,11 @@ function AuthPage() {
                   onChange={(e) => setName(e.target.value)}
                   className="mt-1.5"
                   placeholder="How classmates know you"
+                  autoComplete="name"
                 />
               </div>
             ) : null}
+
             <div>
               <Label htmlFor="email">Email</Label>
               <Input
@@ -115,36 +163,57 @@ function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1.5"
-                aria-describedby={error ? "email-error" : undefined}
+                autoComplete="email"
+                required
               />
-              {error ? (
-                <p id="email-error" className="mt-1.5 text-xs text-destructive">
-                  {error}
+            </div>
+
+            <div>
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1.5"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                required
+              />
+              {mode === "signup" ? (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  At least {MIN_PASSWORD} characters. A short sentence works well.
                 </p>
               ) : null}
             </div>
+
+            {mode === "signup" ? (
+              <div>
+                <Label htmlFor="confirm">Confirm password</Label>
+                <Input
+                  id="confirm"
+                  type="password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  className="mt-1.5"
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+            ) : null}
+
+            {error ? (
+              <p role="alert" className="text-xs text-destructive">
+                {error}
+              </p>
+            ) : null}
+
             <Button type="submit" size="lg" className="w-full" disabled={busy}>
-              {busy ? "One moment…" : mode === "signin" ? "Continue" : "Create account"} <ArrowRight />
+              {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"} <ArrowRight />
             </Button>
           </form>
 
           <div className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
             <p>
-              Signed in as <span className="font-medium text-foreground">{me.name}</span> in the demo
-              session.{" "}
-              <button
-                type="button"
-                className="underline underline-offset-4 hover:text-foreground"
-                onClick={() => {
-                  actions.signIn("alex@riverside.demo");
-                  toast("Signed in as Alex Rivera (demo).");
-                  navigate({ to: "/classes" });
-                }}
-              >
-                Keep this account
-              </button>
-            </p>
-            <p className="mt-3">
               Just looking?{" "}
               <Link
                 to="/classes/$classId"
@@ -152,7 +221,18 @@ function AuthPage() {
                 className="font-medium text-primary underline underline-offset-4"
               >
                 Preview the sample yearbook
-              </Link>
+              </Link>{" "}
+              — no account needed.
+            </p>
+            {state.signedIn ? (
+              <p className="mt-3">
+                You're signed in as{" "}
+                <span className="font-medium text-foreground">{state.account?.email}</span>.
+              </p>
+            ) : null}
+            <p className="mt-3 text-xs leading-relaxed">
+              We don't send email yet, so there is no password reset link. If you lose your
+              password, the account can't be recovered in this build.
             </p>
           </div>
 

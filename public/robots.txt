@@ -1,14 +1,18 @@
-User-agent: Googlebot
-Allow: /
+# OurYearbook keeps class books private. Only the marketing pages are crawlable.
+User-agent: *
+Allow: /$
+Allow: /auth$
+Disallow: /classes
+Disallow: /letters
+Disallow: /settings
+Disallow: /members
+Disallow: /join
+Disallow: /media/uploads
+Disallow: /api/
 
-User-agent: Bingbot
-Allow: /
-
+# Link previews still work for pages a person explicitly shares.
 User-agent: Twitterbot
 Allow: /
 
 User-agent: facebookexternalhit
-Allow: /
-
-User-agent: *
 Allow: /

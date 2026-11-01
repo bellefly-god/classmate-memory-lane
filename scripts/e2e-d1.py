@@ -1,77 +1,87 @@
-"""End-to-end proof that writes land in D1/R2, not localStorage.
+"""Proof that comments, stories and photos live in D1/R2, not localStorage.
 
-Context A posts a comment and uploads a photo. Context B is a brand-new
-browser profile with an empty localStorage but the same demo session, so
-anything it can see must have come back from the server.
+Account A signs up, creates a class, posts a comment and a photo-backed story.
+A second browser profile signs in as the *same* account — empty localStorage,
+fresh cookies — and must see all of it.
 """
 
-import re
 import sys
 from playwright.sync_api import sync_playwright
 
-BASE = "https://ouryearbook.ariflim813.workers.dev"
-MARK = "D1 round-trip check 7731"
+from qa_lib import BASE, add_memory, body, create_class, sign_in, sign_up, unique_email
 
-
-def first_memory_href(page):
-    page.goto(f"{BASE}/classes/riverside-2023", wait_until="networkidle")
-    links = page.eval_on_selector_all(
-        "a[href*='/memories/']",
-        "els => els.map(e => e.getAttribute('href')).filter(h => h && !h.endsWith('/new'))",
-    )
-    assert links, "no memory links found"
-    return links[0]
+MARK = "D1 round-trip check"
 
 
 def main():
+    email = unique_email("d1")
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        errors = []
+
         ctx_a = browser.new_context(viewport={"width": 1440, "height": 900})
         page_a = ctx_a.new_page()
-        errors = []
         page_a.on("pageerror", lambda e: errors.append(str(e)))
 
-        href = first_memory_href(page_a)
-        page_a.goto(f"{BASE}{href}", wait_until="networkidle")
-        print("memory page:", href)
+        sign_up(page_a, email, "D1 Tester")
+        class_id = create_class(page_a, "D1 round trip")
+        memory_url, uploaded = add_memory(
+            page_a,
+            class_id,
+            "Campfire night",
+            story="A paragraph written by the first browser profile.",
+            photo="public/media/demo/campfire.jpg",
+        )
+        print("class:", class_id)
+        print("memory:", memory_url)
+        print("uploaded:", uploaded)
 
-        # --- comment ---
+        # --- comment on the memory ---
         box = page_a.get_by_label("Write a comment")
-        box.fill(MARK)
+        box.fill(f"{MARK} 7731")
         page_a.get_by_role("button", name="Post").click()
-        page_a.get_by_text(MARK, exact=False).first.wait_for(timeout=8000)
+        page_a.get_by_text(f"{MARK} 7731", exact=False).first.wait_for(timeout=10000)
         print("comment appeared in context A: ok")
 
-        # --- photo upload to R2 (through the story composer) ---
+        # --- a second story with a photo ---
         page_a.get_by_role("button", name="Add your side of the story").first.click()
         form = page_a.locator("form", has=page_a.get_by_label("Your side of the story"))
-        form.wait_for(timeout=8000)
+        form.wait_for(timeout=10000)
         form.locator("textarea").fill("Photo round-trip check.")
-        form.locator("input[type=file]").set_input_files("public/media/demo/campfire.jpg")
-        form.locator("img[src*='/media/uploads/']").first.wait_for(timeout=20000)
+        form.locator("input[type=file]").set_input_files("public/media/demo/picnic.jpg")
+        form.locator("img[src*='/media/uploads/']").first.wait_for(timeout=30000)
         thumb = form.locator("img[src*='/media/uploads/']").first.get_attribute("src")
-        print("uploaded to r2:", thumb)
+        print("second upload:", thumb)
         r = page_a.request.get(f"{BASE}{thumb}")
         print("r2 object status:", r.status, r.headers.get("content-type"))
         form.get_by_role("button", name="Add to the story").click()
-        page_a.wait_for_timeout(1500)
+        page_a.wait_for_timeout(2000)
 
-        # --- context B: empty localStorage, fresh cookies ---
+        # --- context B: same account, brand-new profile ---
         ctx_b = browser.new_context(viewport={"width": 1440, "height": 900})
         page_b = ctx_b.new_page()
-        page_b.goto(f"{BASE}{href}", wait_until="networkidle")
-        seen = page_b.get_by_text(MARK, exact=False).count()
-        print("context B sees the comment:", seen > 0)
-        photo_seen = page_b.locator("img[src*='/media/uploads/']").count()
-        print("context B sees the uploaded photo:", photo_seen > 0)
-        ls = page_b.evaluate("() => Object.keys(localStorage)")
-        print("context B localStorage keys:", ls)
+        page_b.on("pageerror", lambda e: errors.append(str(e)))
+        sign_in(page_b, email)
+        page_b.goto(memory_url, wait_until="networkidle")
+        text = body(page_b)
 
+        seen_comment = f"{MARK} 7731" in text
+        seen_story = "Photo round-trip check." in text
+        photos = page_b.locator("img[src*='/media/uploads/']").count()
+        ls = page_b.evaluate("() => Object.keys(localStorage)")
+
+        print("context B sees the comment:", seen_comment)
+        print("context B sees the story:", seen_story)
+        print("context B sees uploaded photos:", photos)
+        print("context B localStorage keys:", ls)
         print("page errors:", errors[:3])
         browser.close()
 
-        if not seen:
-            sys.exit("FAIL: comment did not survive a fresh browser context")
+        if not (seen_comment and seen_story and photos >= 2):
+            sys.exit("FAIL: content did not survive a fresh browser profile")
+        if errors:
+            sys.exit("FAIL: page errors")
+        print("D1/R2 persistence confirmed")
 
 
 main()

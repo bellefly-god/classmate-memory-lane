@@ -7,6 +7,7 @@ import type {
   MemoryPatch,
   PrefsPatch,
   ProfilePatch,
+  ReportInput,
 } from "@/lib/api-types";
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -30,10 +31,10 @@ export const fetchBootstrap = createServerFn({ method: "GET" }).handler(
 export const fetchLetterBody = createServerFn({ method: "POST" })
   .validator((data: { id: string; asOf?: string }) => data)
   .handler(async ({ data }) => {
-    const { serverCtx } = await import("@/server/ctx");
+    const { writeCtx } = await import("@/server/ctx");
     const { openLetter } = await import("@/server/repo");
-    const { viewer } = await serverCtx();
     try {
+      const { viewer } = await writeCtx();
       const letter = await openLetter(viewer.userId, data.id, data.asOf);
       return { ok: true as const, body: letter.body, openAt: letter.openAt };
     } catch (error) {
@@ -130,6 +131,18 @@ export const createClassFn = createServerFn({ method: "POST" })
       }
     },
   );
+
+export const previewInviteFn = createServerFn({ method: "GET" })
+  .validator((data: { token: string }) => data)
+  .handler(async ({ data }) => {
+    const { invitePreview } = await import("@/server/repo");
+    try {
+      const preview = await invitePreview(data.token);
+      return preview ? { ok: true as const, preview } : { ok: false as const };
+    } catch {
+      return { ok: false as const };
+    }
+  });
 
 export const joinClassFn = createServerFn({ method: "POST" })
   .validator((data: { token: string }) => data)
@@ -239,11 +252,13 @@ export const uploadPhotoFn = createServerFn({ method: "POST" })
   .validator((data: { dataUrl: string }) => data)
   .handler(async ({ data }): Promise<{ ok: true; url: string } | { ok: false; error: string }> => {
     const { writeCtx } = await import("@/server/ctx");
-    const { storePhoto } = await import("@/server/media");
+    const { storePhoto, reserveUploadQuota } = await import("@/server/media");
     try {
       const { db, viewer } = await writeCtx();
       const { getBindings } = await import("@/server/env");
       const { MEDIA } = getBindings();
+      const estimatedBytes = Math.floor((data.dataUrl.length * 3) / 4);
+      await reserveUploadQuota(db, viewer.userId, estimatedBytes);
       const stored = await storePhoto(MEDIA, viewer.userId, data.dataUrl);
       const written = await MEDIA.head(stored.key);
       if (!written) throw new Error("The photo could not be stored. Please try again.");
@@ -255,7 +270,7 @@ export const uploadPhotoFn = createServerFn({ method: "POST" })
           crypto.randomUUID(),
           stored.key,
           viewer.userId,
-          "image/jpeg",
+          stored.contentType,
           new Date().toISOString(),
         )
         .run();
@@ -266,12 +281,25 @@ export const uploadPhotoFn = createServerFn({ method: "POST" })
     }
   });
 
+export const signUpFn = createServerFn({ method: "POST" })
+  .validator((data: { email: string; password: string; name?: string }) => data)
+  .handler(async ({ data }): Promise<{ ok: true; userId: string } | { ok: false; error: string }> => {
+    const { signUp } = await import("@/server/repo");
+    try {
+      const result = await signUp(data.email, data.password, data.name);
+      return { ok: true, userId: result.userId };
+    } catch (error) {
+      const result = fail(error);
+      return result.ok ? { ok: true, userId: "" } : result;
+    }
+  });
+
 export const signInFn = createServerFn({ method: "POST" })
-  .validator((data: { email: string; name?: string }) => data)
+  .validator((data: { email: string; password: string }) => data)
   .handler(async ({ data }): Promise<{ ok: true; userId: string } | { ok: false; error: string }> => {
     const { signIn } = await import("@/server/repo");
     try {
-      const result = await signIn(data.email, data.name);
+      const result = await signIn(data.email, data.password);
       return { ok: true, userId: result.userId };
     } catch (error) {
       const result = fail(error);
@@ -289,3 +317,66 @@ export const signOutFn = createServerFn({ method: "POST" }).handler(async (): Pr
     return fail(error);
   }
 });
+
+export const signOutAllFn = createServerFn({ method: "POST" }).handler(
+  async (): Promise<Result> => {
+    const { writeCtx } = await import("@/server/ctx");
+    const { signOutEverywhere } = await import("@/server/repo");
+    try {
+      const { viewer } = await writeCtx();
+      await signOutEverywhere(viewer.userId);
+      return { ok: true };
+    } catch (error) {
+      return fail(error);
+    }
+  },
+);
+
+export const rotateInviteFn = createServerFn({ method: "POST" })
+  .validator((data: { classId: string }) => data)
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      { ok: true; inviteToken: string; inviteExpiresAt: string } | { ok: false; error: string }
+    > => {
+      const { writeCtx } = await import("@/server/ctx");
+      const { rotateInvite } = await import("@/server/repo");
+      try {
+        const { viewer } = await writeCtx();
+        const next = await rotateInvite(viewer.userId, data.classId);
+        return { ok: true, ...next };
+      } catch (error) {
+        const result = fail(error);
+        return result.ok ? { ok: true, inviteToken: "", inviteExpiresAt: "" } : result;
+      }
+    },
+  );
+
+export const revokeInviteFn = createServerFn({ method: "POST" })
+  .validator((data: { classId: string }) => data)
+  .handler(async ({ data }): Promise<Result> => {
+    const { writeCtx } = await import("@/server/ctx");
+    const { revokeInvite } = await import("@/server/repo");
+    try {
+      const { viewer } = await writeCtx();
+      await revokeInvite(viewer.userId, data.classId);
+      return { ok: true };
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+export const reportFn = createServerFn({ method: "POST" })
+  .validator((data: ReportInput) => data)
+  .handler(async ({ data }): Promise<Result> => {
+    const { writeCtx } = await import("@/server/ctx");
+    const { reportContent } = await import("@/server/repo");
+    try {
+      const { viewer } = await writeCtx();
+      await reportContent(viewer.userId, data);
+      return { ok: true };
+    } catch (error) {
+      return fail(error);
+    }
+  });

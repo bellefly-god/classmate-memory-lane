@@ -8,6 +8,7 @@ import {
   Copy,
   Lock,
   Mail,
+  RefreshCw,
   Sparkles,
   UserPlus,
   Users,
@@ -49,6 +50,7 @@ import { formatDate, monthLong, plural } from "@/lib/format";
 export const Route = createFileRoute("/classes/$classId/")({
   head: ({ params }) => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: `Class yearbook | OurYearbook` },
       {
         name: "description",
@@ -62,7 +64,7 @@ export const Route = createFileRoute("/classes/$classId/")({
 
 function ClassHome() {
   const { classId } = Route.useParams();
-  const { state, me } = useStore();
+  const { state, me, actions } = useStore();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -100,6 +102,14 @@ function ClassHome() {
   const anniversaries = anniversaryMemories(state, book.id);
   const chapters = chaptersOfClass(state, book.id);
   const inviteUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/join/${book.inviteToken}`;
+  const isSample = Boolean(book.isSample);
+  const canWrite = isMember && !isSample;
+  const isOwner = state.memberships.some(
+    (m) => m.classId === book.id && m.memberId === me.id && m.role === "owner",
+  );
+  const inviteDead =
+    Boolean(book.inviteRevokedAt) ||
+    Boolean(book.inviteExpiresAt && book.inviteExpiresAt < state.demoNow);
 
   const copyInvite = async () => {
     try {
@@ -124,7 +134,7 @@ function ClassHome() {
         <PageShell className="flex min-h-[520px] flex-col justify-end gap-6 pb-10 pt-16 text-[#f6f1e6] md:min-h-[620px] md:pb-14">
           <div className="max-w-xl animate-fade-up">
             <p className="text-[10px] uppercase tracking-[0.18em] text-[#f6f1e6]/70 sm:text-[11px] sm:tracking-[0.34em]">
-              A class yearbook · demo class
+              {isSample ? "A class yearbook · sample book" : "A class yearbook"}
             </p>
             <h1 className="mt-3 font-serif text-5xl italic leading-[1.02] md:text-7xl">{book.title}</h1>
             <p className="mt-4 font-serif text-2xl">{book.school}</p>
@@ -137,23 +147,33 @@ function ClassHome() {
             <AvatarStack ids={members.slice(0, 5).map((m) => m.id)} extra={Math.max(members.length - 5, 0)} />
             <span className="text-sm">{plural(members.length, "classmate")}</span>
             <div className="flex w-full flex-wrap gap-3 sm:ml-auto sm:w-auto">
-              <Button
-                asChild
-                size="lg"
-                className="bg-accent text-accent-foreground hover:bg-accent/90"
-              >
-                <Link to="/classes/$classId/memories/new" params={{ classId: book.id }}>
-                  <Camera /> Add a Memory
-                </Link>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-[#f6f1e6]/60 bg-transparent text-[#f6f1e6] hover:bg-[#f6f1e6]/10 hover:text-[#f6f1e6]"
-                onClick={() => setInviteOpen(true)}
-              >
-                <UserPlus /> Invite Classmates
-              </Button>
+              {canWrite ? (
+                <>
+                  <Button
+                    asChild
+                    size="lg"
+                    className="bg-accent text-accent-foreground hover:bg-accent/90"
+                  >
+                    <Link to="/classes/$classId/memories/new" params={{ classId: book.id }}>
+                      <Camera /> Add a Memory
+                    </Link>
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="border-[#f6f1e6]/60 bg-transparent text-[#f6f1e6] hover:bg-[#f6f1e6]/10 hover:text-[#f6f1e6]"
+                    onClick={() => setInviteOpen(true)}
+                  >
+                    <UserPlus /> Invite Classmates
+                  </Button>
+                </>
+              ) : (
+                <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
+                  <Link to="/classes/new">
+                    <Camera /> Start your own class book
+                  </Link>
+                </Button>
+              )}
             </div>
           </div>
         </PageShell>
@@ -185,18 +205,40 @@ function ClassHome() {
         </PageShell>
       </div>
 
-      {!isMember ? (
+      {isSample ? (
         <PageShell className="pt-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border border-accent/50 bg-accent/10 px-5 py-4">
             <p className="text-sm">
-              You're viewing this book as a guest. Join with the invite link to add memories and
-              stories.
+              This is the sample yearbook — fictional classmates, real layout. It stays read-only
+              so everybody sees the same pages.
             </p>
-            <Button asChild size="sm">
-              <Link to="/join/$token" params={{ token: book.inviteToken }}>
-                Join this class
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {state.signedIn ? (
+                <Button asChild size="sm">
+                  <Link to="/classes/new">Create your own class</Link>
+                </Button>
+              ) : (
+                <Button asChild size="sm">
+                  <Link to="/auth">Create an account</Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        </PageShell>
+      ) : !isMember ? (
+        <PageShell className="pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border border-accent/50 bg-accent/10 px-5 py-4">
+            <p className="text-sm">
+              You can read this book, but adding memories needs an invite. Ask the class owner for
+              the link.
+            </p>
+            {state.signedIn ? null : (
+              <Button asChild size="sm" variant="outline">
+                <Link to="/auth" search={{ redirect: `/classes/${book.id}` }}>
+                  Sign in
+                </Link>
+              </Button>
+            )}
           </div>
         </PageShell>
       ) : null}
@@ -208,11 +250,13 @@ function ClassHome() {
             title="This book is still blank"
             body="Every yearbook starts with one photo and one paragraph. Add the first memory — a graduation, a trip, an ordinary Tuesday nobody forgot."
             action={
-              <Button asChild>
-                <Link to="/classes/$classId/memories/new" params={{ classId: book.id }}>
-                  <Camera /> Start your first memory
-                </Link>
-              </Button>
+              canWrite ? (
+                <Button asChild>
+                  <Link to="/classes/$classId/memories/new" params={{ classId: book.id }}>
+                    <Camera /> Start your first memory
+                  </Link>
+                </Button>
+              ) : undefined
             }
           />
         </PageShell>
@@ -358,23 +402,30 @@ function ClassHome() {
           <p className="mt-2 text-sm text-muted-foreground">
             Write to a classmate today. The letter stays sealed until the date you choose.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button asChild variant="outline" className="border-ink/25 bg-transparent">
-              <Link to="/letters/new" search={{ classId: book.id }}>
-                Write a letter
-              </Link>
-            </Button>
-            <Button asChild variant="ghost">
-              <Link to="/letters">Open the letter box</Link>
-            </Button>
-          </div>
+          {canWrite ? (
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button asChild variant="outline" className="border-ink/25 bg-transparent">
+                <Link to="/letters/new" search={{ classId: book.id }}>
+                  Write a letter
+                </Link>
+              </Button>
+              <Button asChild variant="ghost">
+                <Link to="/letters">Open the letter box</Link>
+              </Button>
+            </div>
+          ) : (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Letters open once you join a class of your own.
+            </p>
+          )}
         </div>
       </PageShell>
 
       <PageShell>
         <DemoNote className="mt-10">
-          The people and photos in this sample class are fictional. Anything you add is saved to
-          the class book itself, so every classmate sees it.
+          {isSample
+            ? "The people, photos and stories in this sample class are fictional. Nothing you do here changes the book."
+            : "This book is only readable by the classmates who joined it. Anything you add is saved to D1 and appears for everyone in the class."}
         </DemoNote>
       </PageShell>
 
@@ -383,27 +434,72 @@ function ClassHome() {
           <DialogHeader>
             <DialogTitle className="font-serif text-2xl">Invite your classmates</DialogTitle>
             <DialogDescription>
-              Anyone with this link can request to join {book.school} · Class of {book.classOf}.
-              Nothing is public.
+              Anyone with this link can join {book.school} · Class of {book.classOf}. Only people
+              who have the link ever see the book.
             </DialogDescription>
           </DialogHeader>
-          <div className="border border-border bg-background p-3">
-            <p className="break-all text-sm">{inviteUrl}</p>
-          </div>
+
+          {inviteDead ? (
+            <div className="border border-destructive/40 bg-destructive/5 p-3 text-sm">
+              This link is no longer active
+              {book.inviteRevokedAt ? " — you cancelled it." : " — it expired."}
+              {isOwner ? " Issue a new one below." : " Ask the class owner for a new one."}
+            </div>
+          ) : (
+            <div className="border border-border bg-background p-3">
+              <p className="break-all text-sm">{inviteUrl}</p>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-2">
-            <Button onClick={copyInvite} variant="outline">
-              {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
-            </Button>
-            <Button asChild variant="ghost">
-              <Link to="/join/$token" params={{ token: book.inviteToken }} onClick={() => setInviteOpen(false)}>
-                Preview the join page
-              </Link>
-            </Button>
+            {inviteDead ? null : (
+              <Button onClick={copyInvite} variant="outline">
+                {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
+              </Button>
+            )}
+            {inviteDead ? null : (
+              <Button asChild variant="ghost">
+                <Link to="/join/$token" params={{ token: book.inviteToken }} onClick={() => setInviteOpen(false)}>
+                  Preview the join page
+                </Link>
+              </Button>
+            )}
           </div>
-          <DemoNote>
-            Demo: no email is sent. In the real product this link is a signed token with an expiry
-            date, and you can revoke it.
-          </DemoNote>
+
+          <p className="text-xs text-muted-foreground">
+            {book.inviteExpiresAt
+              ? `Expires ${formatDate(book.inviteExpiresAt)}. `
+              : "No expiry set. "}
+            Only the class owner can change this link.
+          </p>
+
+          {isOwner ? (
+            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  const next = await actions.rotateInvite(book.id);
+                  if (next) {
+                    setCopied(false);
+                    toast("New invite link issued. The old one stopped working.");
+                  }
+                }}
+              >
+                <RefreshCw /> Issue a new link
+              </Button>
+              {book.inviteRevokedAt ? null : (
+                <Button
+                  variant="ghost"
+                  onClick={async () => {
+                    await actions.revokeInvite(book.id);
+                    toast("Invite link cancelled.");
+                  }}
+                >
+                  Cancel this link
+                </Button>
+              )}
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </main>

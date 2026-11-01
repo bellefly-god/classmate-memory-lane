@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useState } from "react";
 import { Flag, Lock, MailOpen, Pencil, PenLine, ShieldOff, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import type { FutureLetter } from "@/lib/yearbook-data";
 export const Route = createFileRoute("/letters/")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "Future letters | OurYearbook" },
       {
         name: "description",
@@ -30,7 +32,7 @@ export const Route = createFileRoute("/letters/")({
       },
     ],
   }),
-  component: LettersPage,
+  component: gate("Your letters", LettersPage),
 });
 
 function LettersPage() {

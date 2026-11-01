@@ -84,6 +84,19 @@ export type ClassSpace = {
   createdBy: string;
   createdAt: string;
   chapters: YearChapter[];
+  /** The fictional Riverside book. Readable by anyone, writable by nobody. */
+  isSample?: boolean | undefined;
+  /** ISO date after which the invite link stops working. */
+  inviteExpiresAt?: string | undefined;
+  /** Set when the owner killed the current link. */
+  inviteRevokedAt?: string | undefined;
+};
+
+export type Account = {
+  email: string;
+  createdAt: string;
+  emailVerified: boolean;
+  sessionCount: number;
 };
 
 export type Membership = {
@@ -126,6 +139,7 @@ export type StoreState = {
   memories: Memory[];
   letters: FutureLetter[];
   prefs: NotificationPreference;
+  account: Account | null;
 };
 
 export const DEMO_CLASS_ID = "riverside-2023";
@@ -563,16 +577,17 @@ export const seedPrefs: NotificationPreference = {
 };
 
 export const seedState: StoreState = {
-  version: 3,
-  signedIn: true,
-  currentUserId: "alex",
+  version: 4,
+  signedIn: false,
+  currentUserId: "",
   demoNow: "2026-10-30",
   members: seedMembers,
-  classes: seedClasses,
+  classes: seedClasses.map((c) => ({ ...c, isSample: true })),
   memberships: seedMemberships,
   memories: seedMemories,
-  letters: seedLetters,
+  letters: [],
   prefs: seedPrefs,
+  account: null,
 };
 
 export const allTags = Array.from(new Set(seedMemories.flatMap((m) => m.tags))).sort();

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { gate } from "@/components/yearbook/require-account";
 import { useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, Camera, Info } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import { formatDate } from "@/lib/format";
 export const Route = createFileRoute("/classes/$classId/memories/new")({
   head: () => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "Add a memory | OurYearbook" },
       {
         name: "description",
@@ -23,7 +25,7 @@ export const Route = createFileRoute("/classes/$classId/memories/new")({
       },
     ],
   }),
-  component: NewMemory,
+  component: gate("Adding a memory", NewMemory),
 });
 
 type FormErrors = { title?: string; eventDate?: string; eventDateEnd?: string };

@@ -44,6 +44,7 @@ import { formatDate, formatEventRange, plural } from "@/lib/format";
 export const Route = createFileRoute("/classes/$classId/memories/$memoryId")({
   head: ({ params }) => ({
     meta: [
+    { name: "robots", content: "noindex" },
       { title: "A memory | OurYearbook" },
       {
         name: "description",
@@ -78,6 +79,10 @@ function MemoryDetail() {
 
   const book = classById(state, classId);
   const memory = state.memories.find((m) => m.id === memoryId && m.classId === classId);
+  const canWrite =
+    state.signedIn &&
+    !book?.isSample &&
+    state.memberships.some((m) => m.classId === classId && m.memberId === me.id);
 
   useEffect(() => {
     setWriting(false);
@@ -124,7 +129,7 @@ function MemoryDetail() {
   const isOwner = state.memberships.some(
     (m) => m.classId === classId && m.memberId === me.id && m.role === "owner",
   );
-  const canEdit = memory.createdBy === me.id || isOwner;
+  const canEdit = canWrite && (memory.createdBy === me.id || isOwner);
 
   const openEdit = () => {
     setForm({
@@ -337,9 +342,11 @@ function MemoryDetail() {
                 title="Nobody has written this one down yet"
                 body="Be the first. A few sentences and one photo are enough to start the page."
                 action={
-                  <Button onClick={openWriter}>
-                    <PenLine /> Add your side of the story
-                  </Button>
+                  canWrite ? (
+                    <Button onClick={openWriter}>
+                      <PenLine /> Add your side of the story
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : (
@@ -423,7 +430,7 @@ function MemoryDetail() {
               </div>
             )}
 
-            {!writing ? (
+            {!writing && canWrite ? (
               <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
                 <p className="max-w-md text-sm text-muted-foreground">
                   {memory.stories.some((s) => s.authorId === me.id)
@@ -434,6 +441,14 @@ function MemoryDetail() {
                   <PenLine /> Add your side of the story
                 </Button>
               </div>
+            ) : null}
+
+            {!canWrite ? (
+              <p className="mt-12 border-t border-border pt-6 text-sm text-muted-foreground">
+                {book?.isSample
+                  ? "This is the sample yearbook, so the pages are read-only. Create your own class to start writing."
+                  : "You're reading this book as a visitor. Join the class to add your side of the story."}
+              </p>
             ) : null}
 
             <div ref={formRef} className="scroll-mt-32">
@@ -566,16 +581,18 @@ function MemoryDetail() {
                       </p>
                       <p className="mt-1 text-sm leading-relaxed">{c.text}</p>
                       <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReplyTo(c.authorId);
-                            commentRef.current?.focus();
-                          }}
-                          className="hover:text-foreground"
-                        >
-                          Reply
-                        </button>
+                        {canWrite ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyTo(c.authorId);
+                              commentRef.current?.focus();
+                            }}
+                            className="hover:text-foreground"
+                          >
+                            Reply
+                          </button>
+                        ) : null}
                         {mine ? (
                           <button
                             type="button"
@@ -584,48 +601,66 @@ function MemoryDetail() {
                           >
                             <Trash2 className="h-3 w-3" /> Delete
                           </button>
-                        ) : (
+                        ) : canWrite ? (
                           <button
                             type="button"
-                            onClick={() => toast("Reported to the class owner (demo).")}
+                            onClick={async () => {
+                              const ok = await actions.report({
+                                targetType: "comment",
+                                targetId: c.id,
+                                reason: "harassment",
+                              });
+                              if (ok) toast("Reported. Three reports hide it from the book.");
+                            }}
                             className="inline-flex items-center gap-1 hover:text-foreground"
                           >
                             <Flag className="h-3 w-3" /> Report
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   </li>
                 );
               })}
             </ul>
-            <form onSubmit={submitComment} className="mt-5">
-              {replyTo ? (
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Replying to {memberById(state, replyTo)?.name}
-                  <button
-                    type="button"
-                    className="ml-2 underline underline-offset-4"
-                    onClick={() => setReplyTo(null)}
-                  >
-                    cancel
-                  </button>
-                </p>
-              ) : null}
-              <div className="flex gap-3">
-                <input
-                  ref={commentRef}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder={replyTo ? `Reply to ${memberById(state, replyTo)?.name}…` : "Write a comment…"}
-                  aria-label="Write a comment"
-                  className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                />
-                <Button type="submit" variant="outline" disabled={!comment.trim()}>
-                  Post
-                </Button>
-              </div>
-            </form>
+            {canWrite ? (
+              <form onSubmit={submitComment} className="mt-5">
+                {replyTo ? (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Replying to {memberById(state, replyTo)?.name}
+                    <button
+                      type="button"
+                      className="ml-2 underline underline-offset-4"
+                      onClick={() => setReplyTo(null)}
+                    >
+                      cancel
+                    </button>
+                  </p>
+                ) : null}
+                <div className="flex gap-3">
+                  <input
+                    ref={commentRef}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder={replyTo ? `Reply to ${memberById(state, replyTo)?.name}…` : "Write a comment…"}
+                    aria-label="Write a comment"
+                    className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  />
+                  <Button type="submit" variant="outline" disabled={!comment.trim()}>
+                    Post
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <p className="mt-5 text-sm text-muted-foreground">
+                Comments are open to members of this class.{" "}
+                {state.signedIn ? null : (
+                  <Link to="/auth" className="text-primary underline underline-offset-4">
+                    Sign in
+                  </Link>
+                )}
+              </p>
+            )}
           </section>
         </div>
 

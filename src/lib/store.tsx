@@ -20,7 +20,7 @@ import {
   type NotificationPreference,
   type StoreState,
 } from "./yearbook-data";
-import type { Bootstrap } from "./api-types";
+import type { Bootstrap, ReportInput } from "./api-types";
 import { monthOf, todayIso } from "./format";
 
 /* ------------------------------------------------------------------ */
@@ -159,13 +159,29 @@ function toState(b: Bootstrap): StoreState {
     memories: b.memories,
     letters: b.letters,
     prefs: b.prefs,
+    account: b.account,
   };
 }
+
+/** Stand-in identity for a visitor who hasn't signed in. Never persisted. */
+const GUEST: Member = {
+  id: "",
+  name: "Guest",
+  tone: 1,
+  headline: "Not signed in",
+  bio: "",
+  city: "",
+  joinedAt: "",
+  showInDirectory: false,
+};
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong. Please try again.";
 
 type MutationResult = { ok: true } | { ok: false; error: string };
+
+/** Auth needs the server's exact wording ("wrong password", "rate limited"). */
+export type AuthResult = { ok: true } | { ok: false; error: string };
 
 /* ------------------------------------------------------------------ */
 /* actions                                                             */
@@ -191,8 +207,13 @@ type Ctx = {
   online: boolean;
   me: Member;
   actions: {
-    signIn: (email: string, name?: string) => Promise<boolean>;
+    signUp: (email: string, password: string, name?: string) => Promise<AuthResult>;
+    signIn: (email: string, password: string) => Promise<AuthResult>;
     signOut: () => Promise<void>;
+    signOutAll: () => Promise<void>;
+    rotateInvite: (classId: string) => Promise<{ inviteToken: string; inviteExpiresAt: string } | null>;
+    revokeInvite: (classId: string) => Promise<void>;
+    report: (input: ReportInput) => Promise<boolean>;
     addStory: (memoryId: string, text: string, photoSrcs: string[]) => Promise<boolean>;
     addComment: (memoryId: string, text: string) => Promise<boolean>;
     deleteComment: (memoryId: string, commentId: string) => Promise<void>;
@@ -324,12 +345,30 @@ export function StoreProvider({
     return {
       refresh,
 
-      signIn: async (email, name) => {
-        const result = await run(async () => {
+      signUp: async (email, password, name) => {
+        try {
+          const { signUpFn } = await import("@/lib/api");
+          const result = await signUpFn({
+            data: name ? { email, password, name } : { email, password },
+          });
+          if (!result.ok) return { ok: false as const, error: result.error };
+          await refresh();
+          return { ok: true as const };
+        } catch {
+          return { ok: false as const, error: "Could not reach the server. Please try again." };
+        }
+      },
+
+      signIn: async (email, password) => {
+        try {
           const { signInFn } = await import("@/lib/api");
-          return signInFn({ data: name ? { email, name } : { email } });
-        });
-        return Boolean(result);
+          const result = await signInFn({ data: { email, password } });
+          if (!result.ok) return { ok: false as const, error: result.error };
+          await refresh();
+          return { ok: true as const };
+        } catch {
+          return { ok: false as const, error: "Could not reach the server. Please try again." };
+        }
       },
 
       signOut: async () => {
@@ -337,6 +376,38 @@ export function StoreProvider({
           const { signOutFn } = await import("@/lib/api");
           return signOutFn();
         });
+      },
+
+      signOutAll: async () => {
+        await run(async () => {
+          const { signOutAllFn } = await import("@/lib/api");
+          return signOutAllFn();
+        });
+      },
+
+      rotateInvite: async (classId) => {
+        const result = await run(async () => {
+          const { rotateInviteFn } = await import("@/lib/api");
+          return rotateInviteFn({ data: { classId } });
+        });
+        return result && "inviteToken" in result
+          ? { inviteToken: result.inviteToken, inviteExpiresAt: result.inviteExpiresAt }
+          : null;
+      },
+
+      revokeInvite: async (classId) => {
+        await run(async () => {
+          const { revokeInviteFn } = await import("@/lib/api");
+          return revokeInviteFn({ data: { classId } });
+        });
+      },
+
+      report: async (input) => {
+        const result = await run(async () => {
+          const { reportFn } = await import("@/lib/api");
+          return reportFn({ data: input });
+        });
+        return Boolean(result);
       },
 
       addStory: async (memoryId, text, photoSrcs) => {
@@ -485,7 +556,11 @@ export function StoreProvider({
     };
   }, [refresh, run]);
 
-  const me = memberById(state, state.currentUserId) ?? state.members[0] ?? seedState.members[0]!;
+  const me =
+    memberById(state, state.currentUserId) ??
+    (state.signedIn
+      ? { ...GUEST, id: state.currentUserId, name: "You", headline: "" }
+      : GUEST);
 
   const value = useMemo<Ctx>(
     () => ({ state, hydrated, online, me, actions }),
