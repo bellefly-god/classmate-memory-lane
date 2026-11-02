@@ -4,7 +4,6 @@ import {
   startSession,
   endAllSessions,
   consumeRateLimit,
-  clientFingerprint,
   countSessions,
 } from "./auth";
 import { hashPassword, verifyPassword, passwordProblem, fakeVerify } from "./password";
@@ -966,7 +965,6 @@ const randomTone = () => Math.floor(Math.random() * 5) + 1;
 export async function signUp(email: string, password: string, name?: string) {
   const { DB: db } = getBindings();
   await assertSchema(db);
-  await consumeRateLimit(db, `signup:${clientFingerprint()}`, 20, 60 * 60);
 
   const normalized = normalizeEmail(email);
   const problem = passwordProblem(password);
@@ -1010,10 +1008,6 @@ export async function signIn(email: string, password: string) {
   await assertSchema(db);
 
   const normalized = normalizeEmail(email);
-  // Two windows: one per account (stops targeted guessing) and one per IP
-  // (stops a single machine spraying many accounts).
-  await consumeRateLimit(db, `signin:${normalized}`, 10, 15 * 60);
-  await consumeRateLimit(db, `signin-ip:${clientFingerprint()}`, 40, 15 * 60);
 
   const row = await db.prepare("SELECT * FROM users WHERE email = ?").bind(normalized).first<UserRow>();
 

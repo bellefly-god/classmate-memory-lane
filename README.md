@@ -44,7 +44,7 @@
 
 - **`src/lib/api.ts`**：所有 `createServerFn` 都在这里，客户端只 import 这一层。真正的服务端代码（`src/server/**`）在 handler 内部用动态 `import()` 引入，因此不会进客户端包，也绕开了 TanStack Start 对 `**/server/**` 的客户端导入保护。
 - **`src/server/schema.ts`**：**不再在运行时建表或灌数据**。表结构由 `migrations/*.sql` 管理，`assertSchema()` 只做一次廉价的「迁移是否已应用」检查，缺表时抛出可读错误。
-- **`src/server/auth.ts`**：`oy_session` 会话 cookie（HttpOnly / Secure / SameSite=Lax，30 天滑动 + 180 天绝对上限）。**未登录就是未登录**——不会替访客创建任何账号。另有基于 D1 的固定窗口限流（注册 20/时/IP、登录 10/15 分/账号 + 40/15 分/IP）。
+- **`src/server/auth.ts`**：`oy_session` 会话 cookie（HttpOnly / Secure / SameSite=Lax，30 天滑动 + 180 天绝对上限）。**未登录就是未登录**——不会替访客创建任何账号。固定窗口限流只用在密码重置与举报上（注册、登录不限流，避免挡住正常用户）。
 - **`src/server/repo.ts`**：所有读写与鉴权。`bootstrap()` 返回整份快照；未解锁的信件在服务端就把 `body` 摘掉，前端拿不到正文。
 - **`src/server/media.ts`**：`storePhoto()` 校验 `data:image/*`、≤5MB、并**按魔数校验真实文件头**（JPEG/PNG/WebP/AVIF）后写 R2；`reserveUploadQuota()` 限制每人每天 40 张 / 40MB；`serveMedia()` 负责 ETag/304、immutable 缓存与路径穿越防护。
 - **`src/server/email.ts`**：邮件是**可选基础设施**。没有 `EMAIL_API_KEY` 时 `emailConfigured()` 为 false，注册/写信一切照旧，只是不排队、不发信，页面如实写「邮件还没开」。有 key 时走 Resend，先写 `email_outbox` 再异步发——发信失败不会让用户的动作失败（最多重试 3 次，错误记在 `last_error`）。
@@ -108,7 +108,7 @@ src/
 - **已登录用户**：看到自己加入的班级 + 示例班级。别人建的班在 bootstrap 里根本不会出现，直接拼 URL 也只会拿到「This yearbook isn't available」。
 - **加入班级**：只能用邀请 token（`/join/:token`），不能用班级 id；链接 90 天过期，班级所有者可随时「Issue a new link」或「Cancel this link」。
 - **示例数据**：`riverside-2023` 的 8 位同学、7 个事件、4 封信都是虚构内容，永远只读。
-- **注册是开放的**，不需要邀请码；防线是限流而不是审核：注册 20/时/IP，登录 10/15 分/账号 + 40/15 分/IP，重置 3/时/邮箱 + 12/时/IP。限流行在每日维护里清掉两天前的记录。
+- **注册是开放的**，不需要邀请码；注册和登录**不限流**（不挡正常用户），只有密码重置（3/时/邮箱 + 12/时/IP）和举报（20/天/人）保留了限流。限流行在每日维护里清掉两天前的记录。
 - **年龄门槛 16+**，写在 `/terms` 与注册表单下方；`/privacy` 说明存了什么、放在 Cloudflare 哪里、留多久、怎么删。
 
 | 想看的状态 | 怎么触发 |

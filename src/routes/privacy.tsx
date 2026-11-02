@@ -59,8 +59,8 @@ function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Technical records:</strong> one session cookie (below), the browser
-                  string sent with a sign-in, and a rate-limit counter keyed by IP address so that
-                  sign-up and password-reset attempts can be throttled.
+                  string sent with a sign-in, and a rate-limit counter keyed by IP address that
+                  guards password-reset requests (sign-up and sign-in are not throttled).
                 </li>
               </ul>
             </>
