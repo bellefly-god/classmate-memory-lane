@@ -66,6 +66,11 @@ function MemoryDetail() {
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editingStory, setEditingStory] = useState<{
+    id: string;
+    text: string;
+    photos: string[];
+  } | null>(null);
   const [form, setForm] = useState({
     title: "",
     eventDate: "",
@@ -159,6 +164,30 @@ function MemoryDetail() {
     });
     setEditing(false);
     toast("Memory details updated.");
+  };
+
+  const startEditStory = (storyId: string, text: string, photoSrcs: string[]) => {
+    setEditingStory({ id: storyId, text, photos: photoSrcs });
+  };
+
+  const saveStoryEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStory) return;
+    const trimmed = editingStory.text.trim();
+    if (trimmed.length < 3) {
+      toast("Keep at least a few words.");
+      return;
+    }
+    const ok = await actions.updateStory(editingStory.id, trimmed, editingStory.photos);
+    if (ok) {
+      setEditingStory(null);
+      toast("Your paragraph was updated.");
+    }
+  };
+
+  const deleteStory = async (storyId: string) => {
+    await actions.deleteStory(storyId);
+    toast("Your paragraph was removed.");
   };
 
   const openWriter = () => {
@@ -354,6 +383,7 @@ function MemoryDetail() {
                 {memory.stories.map((s, i) => {
                   const author = memberById(state, s.authorId);
                   const isMine = s.authorId === me.id;
+                  const isEditing = editingStory?.id === s.id;
                   return (
                     <div key={s.id} data-reveal>
                       <article className="grid gap-4 md:grid-cols-[104px_minmax(0,1fr)]">
@@ -380,39 +410,100 @@ function MemoryDetail() {
                               </p>
                             </div>
                           </div>
-                          <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed">{s.text}</p>
-                          {s.photos.length > 0 ? (
-                            <div
-                              className={
-                                s.photos.length > 1
-                                  ? "mt-5 grid gap-3 sm:grid-cols-2"
-                                  : "mt-5 grid gap-3"
-                              }
-                            >
-                              {s.photos.map((p, j) => {
-                                const idx = photos.findIndex(
-                                  (x) => x.src === p.src && x.alt === p.alt,
-                                );
-                                return (
-                                  <button
-                                    key={`${p.src.slice(-16)}-${j}`}
-                                    type="button"
-                                    onClick={() => setLightbox(idx >= 0 ? idx : 0)}
-                                    className="group overflow-hidden bg-card p-1.5 shadow-[var(--shadow-photo)]"
-                                  >
-                                    <img
-                                      src={p.src}
-                                      alt={p.alt}
-                                      loading="lazy"
-                                      className={
-                                        s.photos.length > 1
-                                          ? "aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                                          : "aspect-[21/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                                      }
-                                    />
-                                  </button>
-                                );
-                              })}
+
+                          {isEditing ? (
+                            <form onSubmit={saveStoryEdit} className="mt-4">
+                              <Textarea
+                                value={editingStory.text}
+                                onChange={(e) =>
+                                  setEditingStory((prev) => (prev ? { ...prev, text: e.target.value } : null))
+                                }
+                                className="min-h-32 font-serif text-base leading-relaxed"
+                              />
+                              <div className="mt-3">
+                                <PhotoUploader
+                                  value={editingStory.photos}
+                                  onChange={(photos) =>
+                                    setEditingStory((prev) => (prev ? { ...prev, photos } : null))
+                                  }
+                                  max={3}
+                                  hint="Up to 3 photos."
+                                />
+                              </div>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <Button type="submit" size="sm">
+                                  Save
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setEditingStory(null)}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </form>
+                          ) : (
+                            <>
+                              <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed">{s.text}</p>
+                              {s.photos.length > 0 ? (
+                                <div
+                                  className={
+                                    s.photos.length > 1
+                                      ? "mt-5 grid gap-3 sm:grid-cols-2"
+                                      : "mt-5 grid gap-3"
+                                  }
+                                >
+                                  {s.photos.map((p, j) => {
+                                    const idx = photos.findIndex(
+                                      (x) => x.src === p.src && x.alt === p.alt,
+                                    );
+                                    return (
+                                      <button
+                                        key={`${p.src.slice(-16)}-${j}`}
+                                        type="button"
+                                        onClick={() => setLightbox(idx >= 0 ? idx : 0)}
+                                        className="group overflow-hidden bg-card p-1.5 shadow-[var(--shadow-photo)]"
+                                      >
+                                        <img
+                                          src={p.src}
+                                          alt={p.alt}
+                                          loading="lazy"
+                                          className={
+                                            s.photos.length > 1
+                                              ? "aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                                              : "aspect-[21/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                                          }
+                                        />
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : null}
+                            </>
+                          )}
+
+                          {isMine && !isEditing ? (
+                            <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
+                              <button
+                                type="button"
+                                onClick={() => startEditStory(s.id, s.text, s.photos.map((p) => p.src))}
+                                className="inline-flex items-center gap-1 hover:text-foreground"
+                              >
+                                <Pencil className="h-3 w-3" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm("Remove your paragraph from this memory?")) {
+                                    void deleteStory(s.id);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 hover:text-destructive"
+                              >
+                                <Trash2 className="h-3 w-3" /> Delete
+                              </button>
                             </div>
                           ) : null}
                         </div>
@@ -420,7 +511,7 @@ function MemoryDetail() {
                       {i === 0 && memory.quote ? (
                         <div className="mt-10 md:ml-[120px]">
                           <HandNote rotate="1deg" className="inline-block max-w-sm">
-                            “{memory.quote}”
+                            "{memory.quote}"
                           </HandNote>
                         </div>
                       ) : null}

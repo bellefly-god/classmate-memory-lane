@@ -29,7 +29,7 @@ function randomToken() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function cookieOptions(maxAge = MAX_AGE) {
+export function cookieOptions(maxAge = MAX_AGE) {
   let secure = true;
   try {
     secure = getRequestUrl().protocol === "https:";
@@ -37,6 +37,19 @@ function cookieOptions(maxAge = MAX_AGE) {
     secure = false;
   }
   return { httpOnly: true, sameSite: "lax" as const, path: "/", maxAge, secure };
+}
+
+export function sessionCookieHeader(token: string, maxAge = MAX_AGE): string {
+  const opts = cookieOptions(maxAge);
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    `Path=${opts.path}`,
+    `HttpOnly`,
+    `SameSite=${opts.sameSite}`,
+    `Max-Age=${opts.maxAge}`,
+  ];
+  if (opts.secure) parts.push("Secure");
+  return parts.join("; ");
 }
 
 export function clientFingerprint(): string {

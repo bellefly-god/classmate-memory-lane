@@ -458,6 +458,57 @@ export async function addStory(userId: string, memoryId: string, text: string, p
   return story.id;
 }
 
+export async function updateStory(userId: string, storyId: string, text: string, photos: string[]) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+
+  const row = await db
+    .prepare("SELECT author_id, memory_id FROM stories WHERE id = ?")
+    .bind(storyId)
+    .first<{ author_id: string; memory_id: string }>();
+  if (!row) throw new Error("That story no longer exists.");
+  if (row.author_id !== userId) throw new Error("You can only edit your own paragraph.");
+
+  const classId = await classIdOfMemory(db, row.memory_id);
+  await classGuard(db, userId, classId);
+
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error("Write a few sentences first.");
+  if (trimmed.length > 4000) throw new Error("That paragraph is too long (4000 characters max).");
+
+  const storyPhotos = photos.slice(0, 3).map((src) => ({ src, alt: "Photo added with this story" }));
+
+  await db
+    .prepare("UPDATE stories SET text = ?, photos = ? WHERE id = ?")
+    .bind(trimmed, JSON.stringify(storyPhotos), storyId)
+    .run();
+  await db
+    .prepare("UPDATE memories SET updated_at = ? WHERE id = ?")
+    .bind(today(), row.memory_id)
+    .run();
+}
+
+export async function deleteStory(userId: string, storyId: string) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+
+  const row = await db
+    .prepare("SELECT author_id, memory_id FROM stories WHERE id = ?")
+    .bind(storyId)
+    .first<{ author_id: string; memory_id: string }>();
+  if (!row) return;
+  if (row.author_id !== userId) throw new Error("You can only delete your own paragraph.");
+
+  const classId = await classIdOfMemory(db, row.memory_id);
+  await classGuard(db, userId, classId);
+
+  await db.prepare("DELETE FROM stories WHERE id = ?").bind(storyId).run();
+  await db
+    .prepare("UPDATE memories SET updated_at = ? WHERE id = ?")
+    .bind(today(), row.memory_id)
+    .run();
+}
+
 export async function addComment(userId: string, memoryId: string, text: string) {
   const { DB: db } = getBindings();
   await assertSchema(db);
@@ -1024,6 +1075,84 @@ export async function signIn(email: string, password: string) {
 
   await startSession(db, row.id);
   return { userId: row.id, name: row.name };
+}
+
+/**
+ * OAuth sign-in / sign-up. Looks up an existing linked identity, links to an
+ * existing password account by email (Google only), or creates a new user.
+ */
+export async function signInWithOAuth(
+  provider: string,
+  providerId: string,
+  email: string | null,
+  nickname: string,
+  avatar: string | null,
+) {
+  const { DB: db } = getBindings();
+  await assertSchema(db);
+
+  // 1. Existing OAuth identity?
+  const identity = await db
+    .prepare("SELECT user_id FROM oauth_identities WHERE provider = ? AND provider_id = ?")
+    .bind(provider, providerId)
+    .first<{ user_id: string }>();
+
+  if (identity) {
+    // Refresh avatar if provided
+    if (avatar) {
+      await db.prepare("UPDATE users SET avatar = ? WHERE id = ?").bind(avatar, identity.user_id).run();
+    }
+    const user = await db.prepare("SELECT name FROM users WHERE id = ?").bind(identity.user_id).first<{ name: string }>();
+    return { userId: identity.user_id, name: user?.name ?? nickname };
+  }
+
+  // 2. Google with matching email → link to existing account
+  if (provider === "google" && email) {
+    const normalized = email.trim().toLowerCase();
+    const existing = await db
+      .prepare("SELECT id, name FROM users WHERE email = ?")
+      .bind(normalized)
+      .first<{ id: string; name: string }>();
+
+    if (existing) {
+      await db
+        .prepare(
+          "INSERT INTO oauth_identities (provider, provider_id, user_id, email, avatar, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(provider, providerId, existing.id, normalized, avatar, new Date().toISOString())
+        .run();
+      if (avatar) {
+        await db.prepare("UPDATE users SET avatar = ? WHERE id = ?").bind(avatar, existing.id).run();
+      }
+      return { userId: existing.id, name: existing.name };
+    }
+  }
+
+  // 3. Create new user
+  const id = uid("user");
+  const display = nickname.trim().slice(0, 60) || "Classmate";
+  const stamp = new Date().toISOString();
+  // Twitter does not provide email; generate a unique placeholder.
+  const userEmail = email || `${provider}_${providerId.slice(0, 16)}@oauth.local`;
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO users
+           (id, email, name, tone, headline, bio, city, joined_at, show_in_directory,
+            password_hash, password_salt, created_at, avatar)
+         VALUES (?, ?, ?, ?, '', '', '', ?, 1, NULL, NULL, ?, ?)`,
+      )
+      .bind(id, userEmail, display, randomTone(), today(), stamp, avatar),
+    db.prepare("INSERT OR IGNORE INTO prefs (user_id, show_in_directory) VALUES (?, 1)").bind(id),
+    db
+      .prepare(
+        "INSERT INTO oauth_identities (provider, provider_id, user_id, email, avatar, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .bind(provider, providerId, id, email, avatar, stamp),
+  ]);
+
+  return { userId: id, name: display };
 }
 
 /** Signs out every device, including this one. */

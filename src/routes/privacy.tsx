@@ -53,6 +53,11 @@ function PrivacyPage() {
                   itself is never stored), and the dates you signed up and last signed in.
                 </li>
                 <li>
+                  <strong>Social sign-in:</strong> if you use Google or X, we store the provider
+                  name, your provider ID, the email and name they share, and a profile picture URL
+                  if provided. No access token is kept.
+                </li>
+                <li>
                   <strong>What you put in a book:</strong> class name, school, years, memories
                   (date, title, text), stories, comments, uploaded photos, letters you write and the
                   date each letter unlocks, and your notification preferences.
@@ -92,6 +97,10 @@ function PrivacyPage() {
                 in. It is HttpOnly, Secure over HTTPS, SameSite=Lax, and lasts 30 days from your
                 last visit, with a hard ceiling of 180 days. It holds a random token, nothing about
                 you. Signing out deletes it.
+              </p>
+              <p>
+                If you sign in with Google or X, a short-lived security cookie (10 minutes) is used
+                to match the round-trip. It is deleted as soon as you return.
               </p>
               <p>
                 There are no analytics cookies, no advertising cookies, no pixels, and no

@@ -58,6 +58,34 @@ export const addStoryFn = createServerFn({ method: "POST" })
     }
   });
 
+export const updateStoryFn = createServerFn({ method: "POST" })
+  .validator((data: { storyId: string; text: string; photos: string[] }) => data)
+  .handler(async ({ data }): Promise<Result> => {
+    const { writeCtx } = await import("@/server/ctx");
+    const { updateStory } = await import("@/server/repo");
+    try {
+      const { viewer } = await writeCtx();
+      await updateStory(viewer.userId, data.storyId, data.text, data.photos);
+      return { ok: true };
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+export const deleteStoryFn = createServerFn({ method: "POST" })
+  .validator((data: { storyId: string }) => data)
+  .handler(async ({ data }): Promise<Result> => {
+    const { writeCtx } = await import("@/server/ctx");
+    const { deleteStory } = await import("@/server/repo");
+    try {
+      const { viewer } = await writeCtx();
+      await deleteStory(viewer.userId, data.storyId);
+      return { ok: true };
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
 export const addCommentFn = createServerFn({ method: "POST" })
   .validator((data: { memoryId: string; text: string }) => data)
   .handler(async ({ data }): Promise<Result> => {

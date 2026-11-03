@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { gate } from "@/components/yearbook/require-account";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarClock, Lock, PenLine, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { MemberAvatar } from "@/components/yearbook/avatar";
 import { DemoNote, EmptyState, Kicker, PageShell } from "@/components/yearbook/ui";
 import { classesOfMember, membersOfClass, useStore } from "@/lib/store";
 import { formatDate } from "@/lib/format";
+
+const DRAFT_KEY = "oy_letter_draft";
 
 export const Route = createFileRoute("/letters/new")({
   validateSearch: (search: Record<string, unknown>): {
@@ -39,6 +41,8 @@ const inYears = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
 type FormErrors = { to?: string; body?: string; openAt?: string };
 
 function NewLetter() {
@@ -50,8 +54,8 @@ function NewLetter() {
   const [classId, setClassId] = useState(initialClassId ?? myClasses[0]?.id ?? "");
   const book = myClasses.find((c) => c.id === classId);
   const classmates = useMemo(
-    () => (book ? membersOfClass(state, book.id).filter((m) => m.id !== me.id) : []),
-    [state, book, me.id],
+    () => (book ? membersOfClass(state, book.id) : []),
+    [state, book],
   );
 
   const [toId, setToId] = useState(initialTo ?? "");
@@ -60,6 +64,78 @@ function NewLetter() {
   const [tellRecipient, setTellRecipient] = useState(true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /* ------------------------- draft restore -------------------------- */
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as {
+        classId?: string;
+        toId?: string;
+        body?: string;
+        openAt?: string;
+        tellRecipient?: boolean;
+        savedAt?: string;
+      };
+      if (!draft.body?.trim()) return;
+      // URL params override draft
+      setClassId((prev) => initialClassId ?? draft.classId ?? prev);
+      setToId((prev) => initialTo ?? draft.toId ?? prev);
+      setBody(draft.body ?? "");
+      if (draft.openAt) setOpenAt(draft.openAt);
+      if (typeof draft.tellRecipient === "boolean") setTellRecipient(draft.tellRecipient);
+      setHasDraft(true);
+      toast("Draft restored", { description: `Saved ${formatDate(draft.savedAt ?? todayStr())}.` });
+    } catch {
+      // ignore corrupt draft
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* -------------------------- draft save ---------------------------- */
+  const saveDraft = () => {
+    const draft = {
+      classId,
+      toId,
+      body,
+      openAt,
+      tellRecipient,
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  };
+
+  useEffect(() => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      if (body.trim().length >= 3) saveDraft();
+    }, 1200);
+    return () => {
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+    };
+  }, [classId, toId, body, openAt, tellRecipient]);
+
+  /* ---------------------- beforeunload guard ------------------------ */
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (body.trim().length >= 3) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [body]);
+
+  /* --------------------------- clear draft -------------------------- */
+  const clearDraft = () => {
+    localStorage.removeItem(DRAFT_KEY);
+    setHasDraft(false);
+  };
 
   if (myClasses.length === 0) {
     return (
@@ -85,7 +161,7 @@ function NewLetter() {
     if (!toId) next.to = "Choose who this letter is for.";
     if (body.trim().length < 10) next.body = "Write at least a couple of sentences.";
     if (!openAt) next.openAt = "Choose the date it should unlock.";
-    else if (openAt <= state.demoNow) next.openAt = "Pick a date in the future — that's the whole point.";
+    else if (openAt <= todayStr()) next.openAt = "Pick a date in the future — that's the whole point.";
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -99,6 +175,7 @@ function NewLetter() {
     });
     setSaving(false);
     if (!id) return;
+    clearDraft();
     toast("Letter sealed. It will open on the date you chose.");
     navigate({ to: "/letters" });
   };
@@ -147,6 +224,7 @@ function NewLetter() {
                 id="openAt"
                 type="date"
                 value={openAt}
+                min={todayStr()}
                 onChange={(e) => setOpenAt(e.target.value)}
                 className="mt-1.5"
                 aria-invalid={Boolean(errors.openAt)}
@@ -172,6 +250,7 @@ function NewLetter() {
             <div className="mt-3 flex flex-wrap gap-2">
               {classmates.map((m) => {
                 const on = toId === m.id;
+                const isMe = m.id === me.id;
                 return (
                   <button
                     key={m.id}
@@ -186,6 +265,7 @@ function NewLetter() {
                   >
                     <MemberAvatar id={m.id} className="h-6 w-6 text-[10px]" />
                     {m.name}
+                    {isMe ? <span className="text-[10px] text-muted-foreground">(you)</span> : null}
                   </button>
                 );
               })}
@@ -248,6 +328,23 @@ function NewLetter() {
             <Button asChild variant="ghost">
               <Link to="/letters">Cancel</Link>
             </Button>
+            {hasDraft || body.trim().length >= 3 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  clearDraft();
+                  setBody("");
+                  setToId("");
+                  setOpenAt(inYears(5));
+                  setTellRecipient(true);
+                  toast("Draft discarded.");
+                }}
+              >
+                Discard draft
+              </Button>
+            ) : null}
           </div>
 
           <DemoNote>

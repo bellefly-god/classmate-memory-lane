@@ -27,6 +27,8 @@ import { Route as MediaSplatRouteImport } from './routes/media.$'
 import { Route as MembersMemberIdRouteImport } from './routes/members.$memberId'
 import { Route as ClassesClassIdIndexRouteImport } from './routes/classes.$classId.index'
 import { Route as ClassesClassIdClassmatesRouteImport } from './routes/classes.$classId.classmates'
+import { Route as ApiAuthCallbackProviderRouteImport } from './routes/api.auth.callback.$provider'
+import { Route as ApiAuthOauthProviderRouteImport } from './routes/api.auth.oauth.$provider'
 import { Route as ClassesClassIdMemoriesMemoryIdRouteImport } from './routes/classes.$classId.memories.$memoryId'
 import { Route as ClassesClassIdMemoriesNewRouteImport } from './routes/classes.$classId.memories.new'
 import { Route as ClassesClassIdYearsYearRouteImport } from './routes/classes.$classId.years.$year'
@@ -122,6 +124,16 @@ const ClassesClassIdClassmatesRoute =
     path: '/classes/$classId/classmates',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthCallbackProviderRoute = ApiAuthCallbackProviderRouteImport.update({
+  id: '/api/auth/callback/$provider',
+  path: '/api/auth/callback/$provider',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthOauthProviderRoute = ApiAuthOauthProviderRouteImport.update({
+  id: '/api/auth/oauth/$provider',
+  path: '/api/auth/oauth/$provider',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClassesClassIdMemoriesMemoryIdRoute =
   ClassesClassIdMemoriesMemoryIdRouteImport.update({
     id: '/classes/$classId/memories/$memoryId',
@@ -159,6 +171,8 @@ export interface FileRoutesByFullPath {
   '/letters/': typeof LettersIndexRoute
   '/classes/$classId/classmates': typeof ClassesClassIdClassmatesRoute
   '/classes/$classId/': typeof ClassesClassIdIndexRoute
+  '/api/auth/callback/$provider': typeof ApiAuthCallbackProviderRoute
+  '/api/auth/oauth/$provider': typeof ApiAuthOauthProviderRoute
   '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
   '/classes/$classId/memories/new': typeof ClassesClassIdMemoriesNewRoute
   '/classes/$classId/years/$year': typeof ClassesClassIdYearsYearRoute
@@ -182,6 +196,8 @@ export interface FileRoutesByTo {
   '/letters': typeof LettersIndexRoute
   '/classes/$classId/classmates': typeof ClassesClassIdClassmatesRoute
   '/classes/$classId': typeof ClassesClassIdIndexRoute
+  '/api/auth/callback/$provider': typeof ApiAuthCallbackProviderRoute
+  '/api/auth/oauth/$provider': typeof ApiAuthOauthProviderRoute
   '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
   '/classes/$classId/memories/new': typeof ClassesClassIdMemoriesNewRoute
   '/classes/$classId/years/$year': typeof ClassesClassIdYearsYearRoute
@@ -206,6 +222,8 @@ export interface FileRoutesById {
   '/letters/': typeof LettersIndexRoute
   '/classes/$classId/classmates': typeof ClassesClassIdClassmatesRoute
   '/classes/$classId/': typeof ClassesClassIdIndexRoute
+  '/api/auth/callback/$provider': typeof ApiAuthCallbackProviderRoute
+  '/api/auth/oauth/$provider': typeof ApiAuthOauthProviderRoute
   '/classes/$classId/memories/$memoryId': typeof ClassesClassIdMemoriesMemoryIdRoute
   '/classes/$classId/memories/new': typeof ClassesClassIdMemoriesNewRoute
   '/classes/$classId/years/$year': typeof ClassesClassIdYearsYearRoute
@@ -231,6 +249,8 @@ export interface FileRouteTypes {
     | '/letters/'
     | '/classes/$classId/classmates'
     | '/classes/$classId/'
+    | '/api/auth/callback/$provider'
+    | '/api/auth/oauth/$provider'
     | '/classes/$classId/memories/$memoryId'
     | '/classes/$classId/memories/new'
     | '/classes/$classId/years/$year'
@@ -254,6 +274,8 @@ export interface FileRouteTypes {
     | '/letters'
     | '/classes/$classId/classmates'
     | '/classes/$classId'
+    | '/api/auth/callback/$provider'
+    | '/api/auth/oauth/$provider'
     | '/classes/$classId/memories/$memoryId'
     | '/classes/$classId/memories/new'
     | '/classes/$classId/years/$year'
@@ -277,6 +299,8 @@ export interface FileRouteTypes {
     | '/letters/'
     | '/classes/$classId/classmates'
     | '/classes/$classId/'
+    | '/api/auth/callback/$provider'
+    | '/api/auth/oauth/$provider'
     | '/classes/$classId/memories/$memoryId'
     | '/classes/$classId/memories/new'
     | '/classes/$classId/years/$year'
@@ -301,6 +325,8 @@ export interface RootRouteChildren {
   LettersIndexRoute: typeof LettersIndexRoute
   ClassesClassIdClassmatesRoute: typeof ClassesClassIdClassmatesRoute
   ClassesClassIdIndexRoute: typeof ClassesClassIdIndexRoute
+  ApiAuthCallbackProviderRoute: typeof ApiAuthCallbackProviderRoute
+  ApiAuthOauthProviderRoute: typeof ApiAuthOauthProviderRoute
   ClassesClassIdMemoriesMemoryIdRoute: typeof ClassesClassIdMemoriesMemoryIdRoute
   ClassesClassIdMemoriesNewRoute: typeof ClassesClassIdMemoriesNewRoute
   ClassesClassIdYearsYearRoute: typeof ClassesClassIdYearsYearRoute
@@ -434,6 +460,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClassesClassIdClassmatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/callback/$provider': {
+      id: '/api/auth/callback/$provider'
+      path: '/api/auth/callback/$provider'
+      fullPath: '/api/auth/callback/$provider'
+      preLoaderRoute: typeof ApiAuthCallbackProviderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/oauth/$provider': {
+      id: '/api/auth/oauth/$provider'
+      path: '/api/auth/oauth/$provider'
+      fullPath: '/api/auth/oauth/$provider'
+      preLoaderRoute: typeof ApiAuthOauthProviderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/classes/$classId/memories/$memoryId': {
       id: '/classes/$classId/memories/$memoryId'
       path: '/classes/$classId/memories/$memoryId'
@@ -477,6 +517,8 @@ const rootRouteChildren: RootRouteChildren = {
   LettersIndexRoute: LettersIndexRoute,
   ClassesClassIdClassmatesRoute: ClassesClassIdClassmatesRoute,
   ClassesClassIdIndexRoute: ClassesClassIdIndexRoute,
+  ApiAuthCallbackProviderRoute: ApiAuthCallbackProviderRoute,
+  ApiAuthOauthProviderRoute: ApiAuthOauthProviderRoute,
   ClassesClassIdMemoriesMemoryIdRoute: ClassesClassIdMemoriesMemoryIdRoute,
   ClassesClassIdMemoriesNewRoute: ClassesClassIdMemoriesNewRoute,
   ClassesClassIdYearsYearRoute: ClassesClassIdYearsYearRoute,

@@ -215,6 +215,8 @@ type Ctx = {
     revokeInvite: (classId: string) => Promise<void>;
     report: (input: ReportInput) => Promise<boolean>;
     addStory: (memoryId: string, text: string, photoSrcs: string[]) => Promise<boolean>;
+    updateStory: (storyId: string, text: string, photoSrcs: string[]) => Promise<boolean>;
+    deleteStory: (storyId: string) => Promise<void>;
     addComment: (memoryId: string, text: string) => Promise<boolean>;
     deleteComment: (memoryId: string, commentId: string) => Promise<void>;
     createMemory: (input: NewMemoryInput) => Promise<string | null>;
@@ -416,6 +418,21 @@ export function StoreProvider({
           return addStoryFn({ data: { memoryId, text, photos: photoSrcs } });
         });
         return Boolean(result);
+      },
+
+      updateStory: async (storyId, text, photoSrcs) => {
+        const result = await run(async () => {
+          const { updateStoryFn } = await import("@/lib/api");
+          return updateStoryFn({ data: { storyId, text, photos: photoSrcs } });
+        });
+        return Boolean(result);
+      },
+
+      deleteStory: async (storyId) => {
+        await run(async () => {
+          const { deleteStoryFn } = await import("@/lib/api");
+          return deleteStoryFn({ data: { storyId } });
+        });
       },
 
       addComment: async (memoryId, text) => {

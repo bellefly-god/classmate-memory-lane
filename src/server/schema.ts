@@ -17,11 +17,12 @@ export function assertSchema(db: D1Database): Promise<void> {
       await db.prepare("SELECT 1 FROM users LIMIT 1").run();
       await db.prepare("SELECT 1 FROM rate_limits LIMIT 1").run();
       await db.prepare("SELECT 1 FROM upload_quota LIMIT 1").run();
+      await db.prepare("SELECT 1 FROM oauth_identities LIMIT 1").run();
     } catch (error) {
       ready = undefined;
       throw new Error(
         "The database is missing tables. Apply migrations/0001_init.sql through " +
-          "migrations/0003_launch_hardening.sql before serving traffic.",
+          "migrations/0005_oauth.sql before serving traffic.",
         { cause: error },
       );
     }

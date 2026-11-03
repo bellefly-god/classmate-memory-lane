@@ -54,6 +54,11 @@ export type Bindings = {
   PUBLIC_ORIGIN?: string;
   /** When present, `/api/maintenance` requires it in `x-maintenance-key`. */
   MAINTENANCE_KEY?: string;
+  /** OAuth credentials. Set with `wrangler secret put GOOGLE_CLIENT_SECRET` etc. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  TWITTER_CLIENT_ID?: string;
+  TWITTER_CLIENT_SECRET?: string;
 };
 
 /**
