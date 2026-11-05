@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { revealDelay } from "@/lib/reveal";
 import { formatDate } from "@/lib/format";
@@ -138,6 +138,54 @@ export function DemoNote({ children, className }: { children: ReactNode; classNa
   );
 }
 
+/** Shimmer placeholder for loading imagery. Honors prefers-reduced-motion. */
+export function Skeleton({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "block animate-pulse motion-reduce:animate-none bg-muted/70",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * Wraps an <img> with a skeleton that fills the box until the image loads, so
+ * R2 covers don't flash an empty colored rectangle. `className` (aspect ratio,
+ * hover scale, etc.) is applied to the wrapper so it behaves like the old <img>.
+ */
+function SmartImage({
+  src,
+  alt,
+  className,
+  priority,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  priority?: boolean | undefined;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <span className={cn("relative block overflow-hidden", className)}>
+      {!loaded && <Skeleton className="absolute inset-0 z-10" />}
+      <img
+        src={src}
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={cn(
+          "block h-full w-full object-cover transition-opacity duration-500",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </span>
+  );
+}
+
 export function HandNote({
   children,
   className,
@@ -190,11 +238,11 @@ export function Photo({
       data-reveal={revealDelayMs === undefined ? undefined : ""}
       className={cn("photo-print bg-card p-1.5 shadow-[var(--shadow-photo)]", className)}
     >
-      <img
+      <SmartImage
         src={src}
         alt={alt}
-        loading={priority ? "eager" : "lazy"}
-        className={cn("h-full w-full object-cover", imgClassName)}
+        priority={priority}
+        className={cn("w-full", imgClassName)}
       />
       {caption ? (
         <figcaption className="px-1 pb-0.5 pt-2 text-center font-hand text-base text-ink/80">
@@ -228,10 +276,9 @@ export function MemoryCard({
     >
       <div className="overflow-hidden bg-muted">
         {memory.cover ? (
-          <img
+          <SmartImage
             src={memory.cover}
             alt={memory.title}
-            loading="lazy"
             className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
           />
         ) : (

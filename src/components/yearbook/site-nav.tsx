@@ -3,6 +3,7 @@ import { Bell, Menu, Search, Settings, User, X, LogOut } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { classesOfMember, inboxLetters, isUnlocked, useStore } from "@/lib/store";
 import { formatDate } from "@/lib/format";
+import { PRIMARY_SAMPLE_ID, SAMPLE_BOOKS } from "@/lib/sample-books";
 import { MemberAvatar } from "./avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +23,9 @@ export function SiteNav() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const myClasses = classesOfMember(state, me.id);
-  // Anonymous visitors still get a link into the book — the read-only sample one.
-  const classId = myClasses[0]?.id ?? state.classes[0]?.id ?? "";
+  // Anonymous visitors get the promoted Lakeside book. `state.classes[0]` used
+  // to be the old Riverside sample because D1 orders by created_at.
+  const classId = myClasses[0]?.id ?? PRIMARY_SAMPLE_ID;
   const isMine = myClasses.length > 0;
 
   const unread = useMemo(
@@ -207,9 +209,21 @@ export function SiteFooter() {
         <div>
           <p className="font-hand text-2xl text-primary">OurYearbook</p>
           <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
-            A shared digital yearbook for one class at a time. The Riverside book is fictional
-            sample content; your own class books are private to their members.
+            A shared digital yearbook for one class at a time. Our public sample books contain
+            fictional schools, classmates and stories with illustrative images; your own class books are private to their members.
           </p>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
+            {SAMPLE_BOOKS.map((book) => (
+              <Link
+                key={book.id}
+                to="/classes/$classId"
+                params={{ classId: book.id }}
+                className="hover:text-foreground"
+              >
+                {book.label}
+              </Link>
+            ))}
+          </div>
         </div>
         <div className="flex flex-col gap-2 text-xs text-muted-foreground md:items-end">
           <div className="flex flex-wrap gap-x-6 gap-y-2">

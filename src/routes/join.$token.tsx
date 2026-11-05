@@ -9,6 +9,7 @@ import { AvatarStack } from "@/components/yearbook/avatar";
 import { DemoNote, EmptyState, PageShell } from "@/components/yearbook/ui";
 import { membersOfClass, memoriesOfClass, useStore } from "@/lib/store";
 import { plural } from "@/lib/format";
+import { PRIMARY_SAMPLE_ID } from "@/lib/sample-books";
 
 type InvitePreview = {
   classId: string;
@@ -83,8 +84,8 @@ function JoinPage() {
                   </Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <Link to="/classes/$classId" params={{ classId: "riverside-2023" }}>
-                    Browse the sample book
+                  <Link to="/classes/$classId" params={{ classId: PRIMARY_SAMPLE_ID }}>
+                    Browse a sample book
                   </Link>
                 </Button>
               </div>

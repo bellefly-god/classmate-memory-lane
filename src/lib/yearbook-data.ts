@@ -32,6 +32,8 @@ export type Member = {
   joinedAt: string;
   showInDirectory: boolean;
   quote?: string;
+  /** OAuth profile picture (Google/X). Null for password accounts. */
+  avatar?: string | null;
 };
 
 export type Photo = { src: string; alt: string; people?: string[] };
@@ -84,7 +86,7 @@ export type ClassSpace = {
   createdBy: string;
   createdAt: string;
   chapters: YearChapter[];
-  /** The fictional Riverside book. Readable by anyone, writable by nobody. */
+  /** Fictional sample books. Readable by anyone, writable by nobody. */
   isSample?: boolean | undefined;
   /** ISO date after which the invite link stops working. */
   inviteExpiresAt?: string | undefined;

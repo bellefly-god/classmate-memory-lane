@@ -45,6 +45,7 @@ type UserRow = {
   joined_at: string;
   show_in_directory: number;
   quote: string | null;
+  avatar: string | null;
   password_hash?: string | null;
   password_salt?: string | null;
   email_verified_at?: string | null;
@@ -152,6 +153,7 @@ const toMember = (r: UserRow): Member => ({
   joinedAt: r.joined_at,
   showInDirectory: r.show_in_directory === 1,
   ...(r.quote ? { quote: r.quote } : {}),
+  avatar: r.avatar ?? null,
 });
 
 const toClass = (r: ClassRow): ClassSpace => ({

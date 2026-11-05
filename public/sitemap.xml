@@ -6,6 +6,16 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://ouryearbook.pagecleans.com/classes/class-545ea639</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://ouryearbook.pagecleans.com/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

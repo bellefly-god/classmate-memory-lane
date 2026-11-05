@@ -1,8 +1,12 @@
-# OurYearbook keeps class books private. Only the public pages are crawlable.
+# OurYearbook keeps real class books private. Only public pages and the two
+# fictional sample books are crawlable. The Allow rules below are longer than
+# "Disallow: /classes", so they win under the most-specific-match rule.
 User-agent: *
 Allow: /$
 Allow: /privacy$
 Allow: /terms$
+Allow: /classes/class-545ea639
+Allow: /classes/class-d41ef556
 Disallow: /classes
 Disallow: /letters
 Disallow: /settings

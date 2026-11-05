@@ -29,18 +29,23 @@ export function MemberAvatar({
 }) {
   const { state } = useStore();
   const m = state.members.find((x) => x.id === id);
+  const avatar = m?.avatar;
   return (
     <span
       title={m?.name}
       aria-label={m?.name}
       className={cn(
-        "grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold",
+        "relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-semibold",
         ring && "border-2 border-card",
-        tones[((m?.tone ?? 1) - 1) % tones.length],
+        !avatar && tones[((m?.tone ?? 1) - 1) % tones.length],
         className,
       )}
     >
-      {initialsOf(m?.name ?? "?")}
+      {avatar ? (
+        <img src={avatar} alt={m?.name ?? ""} className="h-full w-full object-cover" />
+      ) : (
+        initialsOf(m?.name ?? "?")
+      )}
     </span>
   );
 }

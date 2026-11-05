@@ -149,7 +149,7 @@ function CreateClass() {
                 id="school"
                 value={school}
                 onChange={(e) => setSchool(e.target.value)}
-                placeholder="Riverside High School"
+                placeholder="Your school name"
                 className="mt-1.5"
                 aria-invalid={Boolean(errors.school)}
                 aria-describedby={errors.school ? "school-error" : undefined}

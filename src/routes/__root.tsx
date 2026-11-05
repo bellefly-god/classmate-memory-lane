@@ -17,29 +17,36 @@ import { Toaster } from "@/components/ui/sonner";
 import { StoreProvider } from "@/lib/store";
 import { useScrollReveal } from "@/lib/reveal";
 import type { Bootstrap } from "@/lib/api-types";
-
-/**
- * Absolute URLs are required by link-preview scrapers. Change this one constant
- * when the custom domain changes.
- */
-const SITE_URL = "https://ouryearbook.pagecleans.com";
+import { SAMPLE_BOOKS, SITE_URL } from "@/lib/sample-books";
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <p className="font-hand text-2xl text-accent">oops — wrong page</p>
+        <h1 className="mt-1 font-serif text-8xl italic leading-none text-foreground">404</h1>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">We couldn't find that</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          The page you're looking for doesn't exist or has been moved. Yearbooks stay private, so
+          most pages live behind a sign-in.
         </p>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
           </Link>
+          {SAMPLE_BOOKS.map((book) => (
+            <Link
+              key={book.id}
+              to="/classes/$classId"
+              params={{ classId: book.id }}
+              className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              Browse the {book.label}
+            </Link>
+          ))}
         </div>
       </div>
     </div>

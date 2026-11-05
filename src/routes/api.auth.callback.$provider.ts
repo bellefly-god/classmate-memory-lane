@@ -8,7 +8,8 @@ const OAUTH_PKCE_COOKIE = "oy_oauth_pkce";
 function getCookie(request: Request, name: string): string | null {
   const raw = request.headers.get("cookie") || "";
   const m = raw.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
-  return m ? decodeURIComponent(m[1]) : null;
+  const value = m?.[1];
+  return value ? decodeURIComponent(value) : null;
 }
 
 function cookieHeader(name: string, value: string, maxAge: number): string {
@@ -40,6 +41,16 @@ export const Route = createFileRoute("/api/auth/callback/$provider")({
             status: 302,
             headers: { location: `${origin}/auth?error=${encodeURIComponent(reason)}` },
           });
+
+        // Blunt brute-force on the token exchange: fixed-window counter per IP.
+        const ip = request.headers.get("cf-connecting-ip") || "unknown";
+        try {
+          const { consumeRateLimit } = await import("@/server/auth");
+          const { getBindings } = await import("@/server/env");
+          await consumeRateLimit(getBindings().DB, `oauth_cb:${ip}`, 10, 10 * 60);
+        } catch {
+          return fail("rate_limited");
+        }
 
         const code = url.searchParams.get("code");
         const state = url.searchParams.get("state");

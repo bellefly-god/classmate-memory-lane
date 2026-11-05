@@ -66,8 +66,9 @@ function TermsPage() {
                 is no directory to browse.
               </p>
               <p>
-                The Riverside book shown on the home page is fictional sample content. It is not
-                anybody's real class, and it cannot be edited.
+                The sample books linked from this site — Lakeside International School and
+                Kingsbridge International Academy — are fictional. They are not anybody's real
+                class, they are readable by anyone, and they cannot be edited.
               </p>
             </>
           ),

@@ -13,7 +13,7 @@
 function base64url(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
   let s = "";
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i] ?? 0);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -96,20 +96,20 @@ export async function googleProfile(code: string, cfg: OAuthConfig, redirectUri:
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: body.toString(),
   });
-  const tok = await tr.json<{ access_token?: string }>();
+  const tok = (await tr.json()) as { access_token?: string };
   if (!tok.access_token) throw new Error("google_token_failed");
 
   const ur = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
     headers: { authorization: "Bearer " + tok.access_token },
   });
-  const u = await ur.json<{ sub?: string; email?: string; name?: string; picture?: string }>();
+  const u = (await ur.json()) as { sub?: string; email?: string; name?: string; picture?: string };
   if (!u || !u.sub) throw new Error("google_userinfo_failed");
 
   return {
     provider: "google",
     providerId: String(u.sub),
     email: u.email || null,
-    nickname: u.name || (u.email ? u.email.split("@")[0] : "Google user"),
+    nickname: u.name || u.email?.split("@")[0] || "Google user",
     avatar: u.picture || null,
   };
 }
@@ -165,7 +165,11 @@ export async function twitterProfile(
     if (probe && probe.error === "invalid_request") tr = await post({ client_id: cfg.clientId });
   }
 
-  const tok = await tr.json<{ access_token?: string; error?: string; error_description?: string }>();
+  const tok = (await tr.json()) as {
+    access_token?: string;
+    error?: string;
+    error_description?: string;
+  };
   if (!tok.access_token) {
     const why = [tok.error, tok.error_description].filter(Boolean).join(": ");
     throw new Error("twitter_token_failed: " + (why || "HTTP " + tr.status));
@@ -174,7 +178,9 @@ export async function twitterProfile(
   const ur = await fetch("https://api.x.com/2/users/me?user.fields=profile_image_url", {
     headers: { authorization: "Bearer " + tok.access_token },
   });
-  const j = await ur.json<{ data?: { id?: string; name?: string; username?: string; profile_image_url?: string } }>();
+  const j = (await ur.json()) as {
+    data?: { id?: string; name?: string; username?: string; profile_image_url?: string };
+  };
   const u = j && j.data;
   if (!u || !u.id) throw new Error("twitter_userinfo_failed");
 

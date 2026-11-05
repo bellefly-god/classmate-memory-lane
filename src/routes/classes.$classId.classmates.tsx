@@ -27,7 +27,7 @@ export const Route = createFileRoute("/classes/$classId/classmates")({
       },
     ],
   }),
-  component: gate("The classmate list", Classmates),
+  component: gate("The classmate list", Classmates, "class"),
 });
 
 const toneBg = [
@@ -99,9 +99,13 @@ function Classmates() {
               Only classmates who joined and chose to be listed appear here.
             </p>
           </div>
-          <Button onClick={() => setInviteOpen(true)}>
-            <UserPlus /> Invite someone
-          </Button>
+          {book.isSample ? (
+            <span className="text-sm text-muted-foreground">Fictional classmates · read-only sample</span>
+          ) : (
+            <Button onClick={() => setInviteOpen(true)}>
+              <UserPlus /> Invite someone
+            </Button>
+          )}
         </div>
 
         {listed.length === 0 ? (

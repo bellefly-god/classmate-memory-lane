@@ -3,9 +3,10 @@ import { ArrowRight, Camera, Heart, MailOpen, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AvatarStack } from "@/components/yearbook/avatar";
 import { Kicker, PageShell, Photo, Tag } from "@/components/yearbook/ui";
-import { classById, membersOfClass, recentlyAdded, useStore, DEMO_CLASS_ID } from "@/lib/store";
+import { classById, membersOfClass, recentlyAdded, useStore } from "@/lib/store";
 import { formatDate } from "@/lib/format";
 import { photos } from "@/lib/yearbook-data";
+import { PRIMARY_SAMPLE_ID } from "@/lib/sample-books";
 import { revealDelay } from "@/lib/reveal";
 
 export const Route = createFileRoute("/")({
@@ -49,7 +50,7 @@ const values = [
 
 function Home() {
   const { state } = useStore();
-  const book = classById(state, DEMO_CLASS_ID);
+  const book = classById(state, PRIMARY_SAMPLE_ID);
   const members = book ? membersOfClass(state, book.id) : [];
   const preview = book ? recentlyAdded(state, book.id, 3) : [];
 
@@ -90,14 +91,14 @@ function Home() {
                 variant="outline"
                 className="border-[#f6f1e6]/60 bg-transparent text-[#f6f1e6] hover:bg-[#f6f1e6]/10 hover:text-[#f6f1e6]"
               >
-                <Link to="/join/$token" params={{ token: book?.inviteToken ?? "demo" }}>
-                  Join with an invite
+                <Link to="/classes/$classId" params={{ classId: PRIMARY_SAMPLE_ID }}>
+                  Browse the sample book
                 </Link>
               </Button>
             </div>
             <div className="mt-10 flex flex-wrap items-center gap-4 text-sm text-[#f6f1e6]/85">
               <AvatarStack ids={members.slice(0, 5).map((m) => m.id)} />
-              <span>{members.length} classmates already writing in the sample book</span>
+              <span>{members.length} fictional classmates in the sample book</span>
             </div>
           </div>
         </PageShell>
@@ -109,7 +110,7 @@ function Home() {
           <div>
             <Kicker>A sample yearbook</Kicker>
             <h2 className="mt-2 font-serif text-3xl md:text-4xl">
-              {book?.title ?? "The Days We Shared"}
+              {book?.title ?? "The World in One Classroom"}
             </h2>
             <p className="mt-2 text-muted-foreground">
               {book?.school} · Class of {book?.classOf} — fictional demo content you can browse
@@ -117,7 +118,7 @@ function Home() {
             </p>
           </div>
           <Button asChild variant="outline">
-            <Link to="/classes/$classId" params={{ classId: DEMO_CLASS_ID }}>
+            <Link to="/classes/$classId" params={{ classId: PRIMARY_SAMPLE_ID }}>
               Open the whole book <ArrowRight />
             </Link>
           </Button>

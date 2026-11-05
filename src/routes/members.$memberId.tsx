@@ -31,7 +31,7 @@ export const Route = createFileRoute("/members/$memberId")({
       },
     ],
   }),
-  component: gate("Classmate profiles", MemberProfile),
+  component: gate("Classmate profiles", MemberProfile, "member"),
 });
 
 const backdrops = [

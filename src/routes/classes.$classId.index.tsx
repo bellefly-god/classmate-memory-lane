@@ -46,19 +46,50 @@ import {
   worthRevisiting,
 } from "@/lib/store";
 import { formatDate, monthLong, plural } from "@/lib/format";
+import { SITE_URL, indexableSample, sampleBookUrl } from "@/lib/sample-books";
 
 export const Route = createFileRoute("/classes/$classId/")({
-  head: ({ params }) => ({
-    meta: [
-    { name: "robots", content: "noindex" },
-      { title: `Class yearbook | OurYearbook` },
-      {
-        name: "description",
-        content: `A shared digital yearbook for ${params.classId} — yearly chapters, classmates and the stories behind each memory.`,
-      },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: ({ params, matches }) => {
+    const sample = indexableSample(params.classId, matches);
+
+    // Real class books are private: never index them, and never leak a class id
+    // into public metadata. Only the curated fictional books are crawlable.
+    if (!sample) {
+      return {
+        meta: [
+          { name: "robots", content: "noindex, nofollow" },
+          { title: "Class yearbook | OurYearbook" },
+          {
+            name: "description",
+            content: "A private digital yearbook shared by one class and its classmates.",
+          },
+          { property: "og:type", content: "website" },
+        ],
+      };
+    }
+
+    const title = `${sample.title} · ${sample.school} | OurYearbook`;
+    const url = sampleBookUrl(sample);
+    const image = `${SITE_URL}${sample.cover}`;
+    return {
+      meta: [
+        { name: "robots", content: "index, follow" },
+        { title },
+        { name: "description", content: sample.description },
+        { property: "og:type", content: "website" },
+        { property: "og:title", content: title },
+        { property: "og:description", content: sample.description },
+        { property: "og:url", content: url },
+        { property: "og:image", content: image },
+        { property: "og:image:width", content: String(sample.coverWidth) },
+        { property: "og:image:height", content: String(sample.coverHeight) },
+        { property: "og:image:alt", content: `${sample.title} — ${sample.school}` },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:image", content: image },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   component: ClassHome,
 });
 

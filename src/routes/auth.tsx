@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Kicker, Photo } from "@/components/yearbook/ui";
 import { useStore } from "@/lib/store";
 import { photos } from "@/lib/yearbook-data";
+import { PRIMARY_SAMPLE_ID } from "@/lib/sample-books";
 
 type AuthSearch = { redirect?: string | undefined; error?: string | undefined };
 
@@ -40,6 +41,7 @@ function oauthErrorText(code: string): string {
     pkce_missing: "Security token expired. Please try again.",
     token_failed: "Could not complete sign-in. Please try again.",
     account_failed: "Could not create account. Please try again.",
+    rate_limited: "Too many sign-in attempts. Wait a few minutes and try again.",
   };
   return map[code] || "Something went wrong. Please try again.";
 }
@@ -76,7 +78,7 @@ function XIcon({ className }: { className?: string }) {
 }
 
 function AuthPage() {
-  const { state } = useStore();
+  const { state, actions } = useStore();
   const navigate = useNavigate();
   const { redirect, error: urlError } = Route.useSearch();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -148,7 +150,7 @@ function AuthPage() {
             <br /> we'd all be in the same room.”
           </p>
           <p className="mt-4 text-sm text-[#f6f1e6]/70">
-            Riverside High School · Class of 2023 · sample content
+            Lakeside International School · Class of 2024 · sample content
           </p>
         </div>
       </section>
@@ -304,7 +306,7 @@ function AuthPage() {
               Just looking?{" "}
               <Link
                 to="/classes/$classId"
-                params={{ classId: "riverside-2023" }}
+                params={{ classId: PRIMARY_SAMPLE_ID }}
                 className="font-medium text-primary underline underline-offset-4"
               >
                 Preview the sample yearbook

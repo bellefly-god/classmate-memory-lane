@@ -254,7 +254,7 @@ function MyClasses() {
 
         <DemoNote className="mt-12 max-w-2xl">
           Everything you add is written to the class book in Cloudflare D1 and visible to everyone
-          in the class. Photos go to R2. Email reminders are the one thing still switched off.
+          in the class. Photos go to R2.
         </DemoNote>
       </PageShell>
 
@@ -263,8 +263,7 @@ function MyClasses() {
           <DialogHeader>
             <DialogTitle className="font-serif text-2xl">Join a class</DialogTitle>
             <DialogDescription>
-              Paste the invite link a classmate sent you. In this demo, any token containing
-              “riverside” works.
+              Paste the invite link a classmate sent you, or the token from the end of it.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -279,16 +278,6 @@ function MyClasses() {
               placeholder="https://ouryearbook.app/join/…"
             />
             {joinError ? <p className="text-xs text-destructive">{joinError}</p> : null}
-            <button
-              type="button"
-              className="text-xs text-primary underline underline-offset-4"
-              onClick={() => {
-                setToken("riverside-2023-invite");
-                setJoinError("");
-              }}
-            >
-              Use the sample invite instead
-            </button>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setJoinOpen(false)}>

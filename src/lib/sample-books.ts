@@ -1,0 +1,95 @@
+import type { Bootstrap } from "@/lib/api-types";
+
+/**
+ * Absolute origin for canonical URLs, OG images, robots.txt and sitemap.xml.
+ * Two other copies must be changed with it:
+ *   - wrangler.jsonc            -> vars.PUBLIC_ORIGIN
+ *   - src/server/email.ts       -> DEFAULT_ORIGIN
+ */
+export const SITE_URL = "https://ouryearbook.pagecleans.com";
+
+export type SampleBook = {
+  id: string;
+  /** Short label for nav / footer links. */
+  label: string;
+  title: string;
+  school: string;
+  classOf: number;
+  /** Root-relative cover path, turned into an absolute OG image URL. */
+  cover: string;
+  coverWidth: number;
+  coverHeight: number;
+  description: string;
+};
+
+/**
+ * The two fictional international books used for marketing. These are the ONLY
+ * class pages allowed in the search index — every real class book stays private
+ * and noindex.
+ *
+ * Keep this list in sync with `classes.is_sample = 1` in D1 (see
+ * scripts/publish-international-classes.sql). `indexableSample()` additionally
+ * checks the live bootstrap, so a book that stops being a sample drops out.
+ */
+const LAKESIDE: SampleBook = {
+  id: "class-545ea639",
+  label: "Lakeside sample book",
+  title: "The World in One Classroom",
+  school: "Lakeside International School",
+  classOf: 2024,
+  cover: "/media/demo/ls-graduation.jpg",
+  coverWidth: 1536,
+  coverHeight: 1024,
+  description:
+    "A fictional sample yearbook for Lakeside International School, Class of 2024. Browse classmates, photos and the stories behind each memory — no sign-in needed.",
+};
+
+const KINGSBRIDGE: SampleBook = {
+  id: "class-d41ef556",
+  label: "Kingsbridge sample book",
+  title: "Ten Years On",
+  school: "Kingsbridge International Academy",
+  classOf: 2014,
+  cover: "/media/demo/kb-reunion10.jpg",
+  coverWidth: 1448,
+  coverHeight: 1086,
+  description:
+    "A fictional sample yearbook for Kingsbridge International Academy, Class of 2014. Ten years of reunions, photos and stories, told by the classmates who were there.",
+};
+
+export const SAMPLE_BOOKS: readonly SampleBook[] = [LAKESIDE, KINGSBRIDGE];
+
+/** Default entry point for anonymous visitors and "browse the sample" links. */
+export const PRIMARY_SAMPLE_ID = LAKESIDE.id;
+
+export const sampleBookById = (id: string): SampleBook | undefined =>
+  SAMPLE_BOOKS.find((book) => book.id === id);
+
+export const sampleBookUrl = (book: SampleBook) => `${SITE_URL}/classes/${book.id}`;
+
+/**
+ * `head()` receives `matches` rather than the store. The root loader already
+ * holds the D1 bootstrap, so read it from there — without importing server code
+ * into the client bundle.
+ */
+function bootstrapFromMatches(matches: readonly unknown[]): Bootstrap | null {
+  for (const match of matches) {
+    const data = (match as { loaderData?: unknown } | undefined)?.loaderData;
+    if (data && typeof data === "object" && Array.isArray((data as Bootstrap).classes)) {
+      return data as Bootstrap;
+    }
+  }
+  return null;
+}
+
+/**
+ * Indexing is opt-in per book. The curated list is the fallback (a D1-less local
+ * run still produces correct share cards), but an explicit `isSample: false`
+ * from the live snapshot always wins so a private book can never slip in.
+ */
+export function indexableSample(classId: string, matches: readonly unknown[]): SampleBook | null {
+  const book = sampleBookById(classId);
+  if (!book) return null;
+  const live = bootstrapFromMatches(matches)?.classes.find((c) => c.id === classId);
+  return live && live.isSample === false ? null : book;
+}

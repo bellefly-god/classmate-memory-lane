@@ -114,10 +114,10 @@ function PrivacyPage() {
           body: (
             <>
               <p>
-                Only the people who joined it. A class book is not listed anywhere, is not indexed
-                by search engines, and cannot be reached by guessing a URL: the server only returns
-                books you are a member of. The Riverside book on the home page is fictional sample
-                content and is readable by anyone.
+                Only the people who joined it. A real class book is not listed anywhere, is not
+                indexed by search engines, and cannot be reached by guessing a URL: the server only
+                returns books you are a member of. The two fictional sample books are deliberately
+                public and readable by anyone; they contain made-up schools, classmates and stories.
               </p>
               <p>
                 Photos are served from storage at long random addresses. That keeps them out of
