@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
+    <loc>https://ouryearbook.pagecleans.com/trends</loc>
+    <lastmod>2026-11-05</lastmod>
+  </url>
+  <url>
     <loc>https://ouryearbook.pagecleans.com/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
@@ -25,4 +29,21 @@
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/memories/ls-m-festival</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/memories/ls-m-firstday</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/memories/ls-m-graduation</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/memories/ls-m-talent</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/memories/ls-m-trip</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/years/2018</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/years/2021</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/years/2023</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-545ea639/years/2024</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/memories/kb-m-exams</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/memories/kb-m-now</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/memories/kb-m-reunion1</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/memories/kb-m-reunion10</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/memories/kb-m-trip</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/years/2014</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/years/2019</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>https://ouryearbook.pagecleans.com/classes/class-d41ef556/years/2024</loc><lastmod>2026-11-05</lastmod></url>
 </urlset>

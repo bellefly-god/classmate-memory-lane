@@ -46,6 +46,16 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Keep the known Workers alias from competing with the public search origin.
+    const url = new URL(request.url);
+    if (
+      url.hostname === "ouryearbook.ariflim813.workers.dev" &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      url.protocol = "https:";
+      url.host = "ouryearbook.pagecleans.com";
+      return Response.redirect(url.href, 308);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

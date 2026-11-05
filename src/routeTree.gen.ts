@@ -16,6 +16,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TrendsRouteImport } from './routes/trends'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiMaintenanceRouteImport } from './routes/api.maintenance'
 import { Route as ClassesIndexRouteImport } from './routes/classes.index'
@@ -66,6 +67,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrendsRoute = TrendsRouteImport.update({
+  id: '/trends',
+  path: '/trends',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -160,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
+  '/trends': typeof TrendsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/maintenance': typeof ApiMaintenanceRoute
   '/classes/new': typeof ClassesNewRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
+  '/trends': typeof TrendsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/maintenance': typeof ApiMaintenanceRoute
   '/classes/new': typeof ClassesNewRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
+  '/trends': typeof TrendsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/maintenance': typeof ApiMaintenanceRoute
   '/classes/new': typeof ClassesNewRoute
@@ -238,6 +247,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/terms'
+    | '/trends'
     | '/api/health'
     | '/api/maintenance'
     | '/classes/new'
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/terms'
+    | '/trends'
     | '/api/health'
     | '/api/maintenance'
     | '/classes/new'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/terms'
+    | '/trends'
     | '/api/health'
     | '/api/maintenance'
     | '/classes/new'
@@ -314,6 +326,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   TermsRoute: typeof TermsRoute
+  TrendsRoute: typeof TrendsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiMaintenanceRoute: typeof ApiMaintenanceRoute
   ClassesNewRoute: typeof ClassesNewRoute
@@ -381,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trends': {
+      id: '/trends'
+      path: '/trends'
+      fullPath: '/trends'
+      preLoaderRoute: typeof TrendsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -506,6 +526,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   TermsRoute: TermsRoute,
+  TrendsRoute: TrendsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiMaintenanceRoute: ApiMaintenanceRoute,
   ClassesNewRoute: ClassesNewRoute,

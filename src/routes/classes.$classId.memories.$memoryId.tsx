@@ -40,19 +40,44 @@ import {
 } from "@/lib/store";
 import { allTags } from "@/lib/yearbook-data";
 import { formatDate, formatEventRange, plural } from "@/lib/format";
+import { indexableSampleContent, sampleBookUrl, SITE_URL } from "@/lib/sample-books";
 
 export const Route = createFileRoute("/classes/$classId/memories/$memoryId")({
-  head: ({ params }) => ({
-    meta: [
-    { name: "robots", content: "noindex" },
-      { title: "A memory | OurYearbook" },
-      {
-        name: "description",
-        content: `One shared memory from the class yearbook, with every classmate's own side of the story. (${params.memoryId})`,
-      },
-      { property: "og:type", content: "article" },
-    ],
-  }),
+  head: ({ params, matches }) => {
+    const sample = indexableSampleContent(params.classId, matches);
+    const memory = sample?.memories.find((item) => item.id === params.memoryId);
+    if (!sample || !memory) {
+      return {
+        meta: [
+          { name: "robots", content: "noindex, nofollow" },
+          { title: "A memory | OurYearbook" },
+          { name: "description", content: "A memory from a private class yearbook." },
+        ],
+      };
+    }
+    const title = `${memory.title} · ${sample.book.school} | OurYearbook`;
+    const description = `Explore ${memory.title}, a ${memory.year} memory in the fictional ${sample.book.school} sample yearbook, with photos and classmates' stories.`;
+    const url = `${sampleBookUrl(sample.book)}/memories/${encodeURIComponent(memory.id)}`;
+    return {
+      meta: [
+        { name: "robots", content: "index, follow" },
+        { title },
+        { name: "description", content: description },
+        { property: "og:type", content: "article" },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { property: "og:image", content: `${SITE_URL}${sample.book.cover}` },
+        { property: "og:image:width", content: String(sample.book.coverWidth) },
+        { property: "og:image:height", content: String(sample.book.coverHeight) },
+        { property: "og:image:alt", content: `${sample.book.title} — ${sample.book.school}` },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: `${SITE_URL}${sample.book.cover}` },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   component: MemoryDetail,
 });
 
@@ -191,8 +216,11 @@ function MemoryDetail() {
   };
 
   const openWriter = () => {
+    if (!canWrite) return;
     setWriting(true);
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    requestAnimationFrame(() =>
+      formRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
   };
 
   const submitStory = async (e: React.FormEvent) => {
@@ -292,7 +320,8 @@ function MemoryDetail() {
             <h1 className="mt-3 font-serif text-4xl leading-[1.05] md:text-6xl">{memory.title}</h1>
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm md:text-base">
               <span className="inline-flex items-center gap-2">
-                <CalendarDays className="h-4 w-4" /> {formatEventRange(memory.eventDate, memory.eventDateEnd)}
+                <CalendarDays className="h-4 w-4" />{" "}
+                {formatEventRange(memory.eventDate, memory.eventDateEnd)}
               </span>
               {memory.location ? (
                 <span className="inline-flex items-center gap-2">
@@ -320,14 +349,24 @@ function MemoryDetail() {
         <PageShell className="flex items-center gap-4">
           <nav className="flex min-w-0 flex-1 gap-4 overflow-x-auto py-3 text-[13px] sm:gap-5 sm:text-sm">
             {tabs.map(([id, label, n]) => (
-              <a key={id} href={`#${id}`} className="shrink-0 text-muted-foreground hover:text-foreground">
+              <a
+                key={id}
+                href={`#${id}`}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
                 {label} <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[11px]">{n}</span>
               </a>
             ))}
           </nav>
-          <Button size="sm" className="hidden shrink-0 sm:inline-flex" onClick={openWriter}>
-            Add Your Side of the Story <PenLine />
-          </Button>
+          {canWrite ? (
+            <Button size="sm" className="hidden shrink-0 sm:inline-flex" onClick={openWriter}>
+              Add Your Side of the Story <PenLine />
+            </Button>
+          ) : (
+            <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+              This is what classmates see
+            </span>
+          )}
         </PageShell>
       </div>
 
@@ -359,8 +398,10 @@ function MemoryDetail() {
                 </p>
               </div>
               <span className="text-xs text-muted-foreground">
-                Event: {formatDate(memory.eventDate)} · first added {formatDate(memory.createdAt)}
-                {memory.updatedAt ? ` · details updated ${formatDate(memory.updatedAt)}` : ""}
+                Event: {formatDate(memory.eventDate)}
+                {book?.isSample
+                  ? ""
+                  : ` · first added ${formatDate(memory.createdAt)}${memory.updatedAt ? ` · details updated ${formatDate(memory.updatedAt)}` : ""}`}
               </span>
             </div>
 
@@ -387,7 +428,9 @@ function MemoryDetail() {
                   return (
                     <div key={s.id} data-reveal>
                       <article className="grid gap-4 md:grid-cols-[104px_minmax(0,1fr)]">
-                        <p className="text-xs text-muted-foreground md:pt-4">{formatDate(s.sharedAt)}</p>
+                        <p className="text-xs text-muted-foreground md:pt-4">
+                          {book?.isSample ? "" : formatDate(s.sharedAt)}
+                        </p>
                         <div>
                           <div className="flex items-center gap-3">
                             <Link to="/members/$memberId" params={{ memberId: s.authorId }}>
@@ -401,13 +444,15 @@ function MemoryDetail() {
                               >
                                 {author?.name ?? "A classmate"}
                               </Link>
-                              <p className="text-xs text-muted-foreground">
-                                Shared on {formatDate(s.sharedAt)}
-                                {isMine ? " · your paragraph" : ""}
-                                {s.sharedAt.slice(0, 4) !== memory.eventDate.slice(0, 4)
-                                  ? ` · added ${Number(s.sharedAt.slice(0, 4)) - Number(memory.eventDate.slice(0, 4))} years later`
-                                  : ""}
-                              </p>
+                              {book?.isSample ? null : (
+                                <p className="text-xs text-muted-foreground">
+                                  Shared on {formatDate(s.sharedAt)}
+                                  {isMine ? " · your paragraph" : ""}
+                                  {s.sharedAt.slice(0, 4) !== memory.eventDate.slice(0, 4)
+                                    ? ` · added ${Number(s.sharedAt.slice(0, 4)) - Number(memory.eventDate.slice(0, 4))} years later`
+                                    : ""}
+                                </p>
+                              )}
                             </div>
                           </div>
 
@@ -416,7 +461,9 @@ function MemoryDetail() {
                               <Textarea
                                 value={editingStory.text}
                                 onChange={(e) =>
-                                  setEditingStory((prev) => (prev ? { ...prev, text: e.target.value } : null))
+                                  setEditingStory((prev) =>
+                                    prev ? { ...prev, text: e.target.value } : null,
+                                  )
                                 }
                                 className="min-h-32 font-serif text-base leading-relaxed"
                               />
@@ -446,7 +493,9 @@ function MemoryDetail() {
                             </form>
                           ) : (
                             <>
-                              <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed">{s.text}</p>
+                              <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed">
+                                {s.text}
+                              </p>
                               {s.photos.length > 0 ? (
                                 <div
                                   className={
@@ -488,7 +537,13 @@ function MemoryDetail() {
                             <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
                               <button
                                 type="button"
-                                onClick={() => startEditStory(s.id, s.text, s.photos.map((p) => p.src))}
+                                onClick={() =>
+                                  startEditStory(
+                                    s.id,
+                                    s.text,
+                                    s.photos.map((p) => p.src),
+                                  )
+                                }
                                 className="inline-flex items-center gap-1 hover:text-foreground"
                               >
                                 <Pencil className="h-3 w-3" /> Edit
@@ -543,7 +598,7 @@ function MemoryDetail() {
             ) : null}
 
             <div ref={formRef} className="scroll-mt-32">
-              {writing ? (
+              {canWrite && writing ? (
                 <form onSubmit={submitStory} className="mt-12 border border-border bg-card p-6">
                   <p className="font-serif text-xl">Your side of the story</p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -573,7 +628,7 @@ function MemoryDetail() {
                     </Button>
                   </div>
                 </form>
-              ) : (
+              ) : canWrite ? (
                 <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-border pt-6">
                   <Button onClick={openWriter}>
                     <PenLine /> Add Your Side of the Story
@@ -582,7 +637,7 @@ function MemoryDetail() {
                     It will be filed under {memory.year}, next to everyone else's version.
                   </p>
                 </div>
-              )}
+              ) : null}
             </div>
           </section>
 
@@ -668,7 +723,9 @@ function MemoryDetail() {
                         >
                           {memberById(state, c.authorId)?.name}
                         </Link>{" "}
-                        <span className="text-xs text-muted-foreground">· {formatDate(c.at)}</span>
+                        {book?.isSample ? null : (
+                          <span className="text-xs text-muted-foreground">· {formatDate(c.at)}</span>
+                        )}
                       </p>
                       <p className="mt-1 text-sm leading-relaxed">{c.text}</p>
                       <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
@@ -733,7 +790,9 @@ function MemoryDetail() {
                     ref={commentRef}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    placeholder={replyTo ? `Reply to ${memberById(state, replyTo)?.name}…` : "Write a comment…"}
+                    placeholder={
+                      replyTo ? `Reply to ${memberById(state, replyTo)?.name}…` : "Write a comment…"
+                    }
                     aria-label="Write a comment"
                     className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                   />
@@ -799,7 +858,8 @@ function MemoryDetail() {
               ) : null}
             </div>
             <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Users className="h-3.5 w-3.5" /> {plural(memory.participantIds.length, "person", "people")} ·{" "}
+              <Users className="h-3.5 w-3.5" />{" "}
+              {plural(memory.participantIds.length, "person", "people")} ·{" "}
               {plural(photoCount(memory), "photo")}
             </p>
           </div>
@@ -815,13 +875,20 @@ function MemoryDetail() {
                     className="flex items-center gap-3 hover:opacity-80"
                   >
                     {m.cover ? (
-                      <img src={m.cover} alt="" loading="lazy" className="h-12 w-16 shrink-0 object-cover" />
+                      <img
+                        src={m.cover}
+                        alt=""
+                        loading="lazy"
+                        className="h-12 w-16 shrink-0 object-cover"
+                      />
                     ) : (
                       <span className="h-12 w-16 shrink-0 bg-muted" />
                     )}
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{m.title}</span>
-                      <span className="block text-xs text-muted-foreground">{formatDate(m.eventDate)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {formatDate(m.eventDate)}
+                      </span>
                     </span>
                   </Link>
                 </li>
@@ -832,18 +899,22 @@ function MemoryDetail() {
           <HandNote rotate="-2deg">Same people, different paths, still connected ♡</HandNote>
 
           <DemoNote>
-            The event date ({formatDate(memory.eventDate)}) and the upload date (
-            {formatDate(memory.createdAt)}) are stored separately: this page stays in {memory.year},
-            while new additions show up under “Recently added”.
+            Pages are filed by the year things happened, not the year they were written down. A
+            story added years later still lands in {memory.year}, beside the ones written at the
+            time.
           </DemoNote>
         </aside>
       </PageShell>
 
-      {/* Mobile CTA */}
+      {/* Mobile CTA / read-only label */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-3 backdrop-blur sm:hidden">
-        <Button className="w-full" size="lg" onClick={openWriter}>
-          <PenLine /> Add Your Side of the Story
-        </Button>
+        {canWrite ? (
+          <Button className="w-full" size="lg" onClick={openWriter}>
+            <PenLine /> Add Your Side of the Story
+          </Button>
+        ) : (
+          <p className="text-center text-xs text-muted-foreground">This is what classmates see</p>
+        )}
       </div>
 
       <Lightbox

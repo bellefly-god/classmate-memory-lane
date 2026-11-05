@@ -86,6 +86,7 @@ function MemberProfile() {
       .filter((s) => s.authorId === member.id)
       .map((s) => ({ memory: m, story: s })),
   );
+  const sampleClassIds = new Set(state.classes.filter((c) => c.isSample).map((c) => c.id));
 
   const openEdit = () => {
     setName(member.name);
@@ -242,7 +243,9 @@ function MemberProfile() {
             <ul className="mt-6 space-y-8">
               {paragraphs.slice(0, 4).map(({ memory, story }) => (
                 <li key={story.id} className="grid gap-3 border-b border-border pb-6 sm:grid-cols-[104px_minmax(0,1fr)]">
-                  <p className="text-xs text-muted-foreground sm:pt-1">{formatDate(story.sharedAt)}</p>
+                  <p className="text-xs text-muted-foreground sm:pt-1">
+                    {sampleClassIds.has(memory.classId) ? "" : formatDate(story.sharedAt)}
+                  </p>
                   <div>
                     <p className="font-serif text-lg leading-relaxed">“{story.text}”</p>
                     <Link

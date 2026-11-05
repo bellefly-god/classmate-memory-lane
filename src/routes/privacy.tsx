@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage } from "@/components/yearbook/legal";
+import { SITE_URL } from "@/lib/sample-books";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
+    links: [{ rel: "canonical", href: `${SITE_URL}/privacy` }],
     meta: [
+      { property: "og:url", content: `${SITE_URL}/privacy` },
       { title: "Privacy | OurYearbook" },
       {
         name: "description",
@@ -63,9 +66,9 @@ function PrivacyPage() {
                   date each letter unlocks, and your notification preferences.
                 </li>
                 <li>
-                  <strong>Technical records:</strong> one session cookie (below), the browser
-                  string sent with a sign-in, and a rate-limit counter keyed by IP address that
-                  guards password-reset requests (sign-up and sign-in are not throttled).
+                  <strong>Technical records:</strong> one session cookie (below), the browser string
+                  sent with a sign-in, and a rate-limit counter keyed by IP address that guards
+                  password-reset requests (sign-up and sign-in are not throttled).
                 </li>
               </ul>
             </>

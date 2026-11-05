@@ -2,13 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  EmptyState,
-  Kicker,
-  PageShell,
-  Photo,
-  Tag,
-} from "@/components/yearbook/ui";
+import { EmptyState, Kicker, PageShell, Photo, Tag } from "@/components/yearbook/ui";
 import { AvatarStack } from "@/components/yearbook/avatar";
 import {
   chaptersOfClass,
@@ -20,18 +14,46 @@ import {
   useStore,
 } from "@/lib/store";
 import { formatDate, formatEventRange, plural } from "@/lib/format";
+import { indexableSampleContent, sampleBookUrl, SITE_URL } from "@/lib/sample-books";
 
 export const Route = createFileRoute("/classes/$classId/years/$year")({
-  head: ({ params }) => ({
-    meta: [
-    { name: "robots", content: "noindex" },
-      { title: `${params.year} chapter | OurYearbook` },
-      {
-        name: "description",
-        content: `Everything the class remembers from ${params.year}, in the order it happened.`,
-      },
-    ],
-  }),
+  head: ({ params, matches }) => {
+    const sample = indexableSampleContent(params.classId, matches);
+    const year = /^\d{4}$/.test(params.year) ? Number(params.year) : NaN;
+    const memories = sample?.memories.filter((memory) => memory.year === year);
+    if (!sample || !memories?.length) {
+      return {
+        meta: [
+          { name: "robots", content: "noindex, nofollow" },
+          { title: "Year chapter | OurYearbook" },
+          { name: "description", content: "A year chapter from a private class yearbook." },
+        ],
+      };
+    }
+    const chapter = sample.chapters.find((item) => item.year === year);
+    const title = `${year}${chapter ? `: ${chapter.title}` : " memories"} · ${sample.book.school} | OurYearbook`;
+    const description = `Browse ${memories.length} memories from ${year} in the fictional ${sample.book.school} sample yearbook. ${chapter?.blurb ?? "Explore the class photos and shared stories from this year."}`;
+    const url = `${sampleBookUrl(sample.book)}/years/${year}`;
+    return {
+      meta: [
+        { name: "robots", content: "index, follow" },
+        { title },
+        { name: "description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { property: "og:image", content: `${SITE_URL}${sample.book.cover}` },
+        { property: "og:image:width", content: String(sample.book.coverWidth) },
+        { property: "og:image:height", content: String(sample.book.coverHeight) },
+        { property: "og:image:alt", content: `${sample.book.title} — ${sample.book.school}` },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: `${SITE_URL}${sample.book.cover}` },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   component: YearChapter,
 });
 
@@ -103,20 +125,30 @@ function YearChapter() {
                 "story",
                 "stories",
               )}{" "}
-              · {plural(memories.reduce((n, m) => n + photoCount(m), 0), "photo")}
+              ·{" "}
+              {plural(
+                memories.reduce((n, m) => n + photoCount(m), 0),
+                "photo",
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             {prevYear ? (
               <Button asChild variant="outline" size="sm">
-                <Link to="/classes/$classId/years/$year" params={{ classId: book.id, year: String(prevYear) }}>
+                <Link
+                  to="/classes/$classId/years/$year"
+                  params={{ classId: book.id, year: String(prevYear) }}
+                >
                   <ArrowLeft /> {prevYear}
                 </Link>
               </Button>
             ) : null}
             {nextYear ? (
               <Button asChild variant="outline" size="sm">
-                <Link to="/classes/$classId/years/$year" params={{ classId: book.id, year: String(nextYear) }}>
+                <Link
+                  to="/classes/$classId/years/$year"
+                  params={{ classId: book.id, year: String(nextYear) }}
+                >
                   {nextYear} <ArrowRight />
                 </Link>
               </Button>
@@ -126,7 +158,9 @@ function YearChapter() {
 
         {tags.length > 1 ? (
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">Filter</span>
+            <span className="mr-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+              Filter
+            </span>
             <button
               type="button"
               onClick={() => setActiveTag(null)}
@@ -216,9 +250,13 @@ function YearChapter() {
                     </p>
                   ) : null}
                   <div className="mt-5 flex flex-wrap items-center gap-4">
-                    <AvatarStack ids={m.participantIds.slice(0, 5)} extra={Math.max(m.participantIds.length - 5, 0)} />
+                    <AvatarStack
+                      ids={m.participantIds.slice(0, 5)}
+                      extra={Math.max(m.participantIds.length - 5, 0)}
+                    />
                     <span className="text-xs text-muted-foreground">
-                      {plural(m.stories.length, "story", "stories")} · {plural(photoCount(m), "photo")}
+                      {plural(m.stories.length, "story", "stories")} ·{" "}
+                      {plural(photoCount(m), "photo")}
                     </span>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -227,7 +265,10 @@ function YearChapter() {
                     ))}
                   </div>
                   <Button asChild variant="outline" size="sm" className="mt-6">
-                    <Link to="/classes/$classId/memories/$memoryId" params={{ classId: book.id, memoryId: m.id }}>
+                    <Link
+                      to="/classes/$classId/memories/$memoryId"
+                      params={{ classId: book.id, memoryId: m.id }}
+                    >
                       Read the stories <ArrowRight />
                     </Link>
                   </Button>
@@ -243,7 +284,11 @@ function YearChapter() {
                       alt={m.title}
                       rotate={i % 2 ? "-1.2deg" : "1.2deg"}
                       imgClassName="aspect-[4/3] transition-transform duration-500 hover:scale-[1.02]"
-                      caption={`${formatDate(m.eventDate)} · added ${formatDate(m.createdAt)}`}
+                      caption={
+                        book?.isSample
+                          ? formatDate(m.eventDate)
+                          : `${formatDate(m.eventDate)} · added ${formatDate(m.createdAt)}`
+                      }
                     />
                   ) : (
                     <div className="grid aspect-[4/3] place-items-center bg-secondary font-serif text-2xl text-muted-foreground">

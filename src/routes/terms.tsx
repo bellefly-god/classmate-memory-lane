@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage } from "@/components/yearbook/legal";
+import { SITE_URL } from "@/lib/sample-books";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
+    links: [{ rel: "canonical", href: `${SITE_URL}/terms` }],
     meta: [
+      { property: "og:url", content: `${SITE_URL}/terms` },
       { title: "Terms | OurYearbook" },
       {
         name: "description",
@@ -22,8 +25,8 @@ function TermsPage() {
       updated="1 November 2026"
       intro={
         <p>
-          These are the rules for using OurYearbook. They are short on purpose. If something here
-          is unclear, ask before you post — not after.
+          These are the rules for using OurYearbook. They are short on purpose. If something here is
+          unclear, ask before you post — not after.
         </p>
       }
       sections={[
@@ -144,9 +147,9 @@ function TermsPage() {
           body: (
             <>
               <p>
-                This is a small project run by one person. It is offered as it is, without an
-                uptime promise, and features may change. If the site is ever going to shut down,
-                there will be notice on the site and a way to ask for a copy of your content first.
+                This is a small project run by one person. It is offered as it is, without an uptime
+                promise, and features may change. If the site is ever going to shut down, there will
+                be notice on the site and a way to ask for a copy of your content first.
               </p>
               <p>
                 Keep your own copy of anything you would be sad to lose. A yearbook is exactly the
@@ -171,11 +174,10 @@ function TermsPage() {
           body: (
             <p>
               You can stop using the site at any time and ask for your account and content to be
-              deleted by writing to{" "}
-              <a href="mailto:hello@pagecleans.com">hello@pagecleans.com</a>. We can suspend or
-              close an account that breaks these terms. Content you posted in a shared book may
-              remain visible to that class after your account is closed, unless you ask for it to be
-              removed as well.
+              deleted by writing to <a href="mailto:hello@pagecleans.com">hello@pagecleans.com</a>.
+              We can suspend or close an account that breaks these terms. Content you posted in a
+              shared book may remain visible to that class after your account is closed, unless you
+              ask for it to be removed as well.
             </p>
           ),
         },

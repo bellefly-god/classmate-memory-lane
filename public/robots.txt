@@ -5,6 +5,7 @@ User-agent: *
 Allow: /$
 Allow: /privacy$
 Allow: /terms$
+Allow: /trends$
 Allow: /classes/class-545ea639
 Allow: /classes/class-d41ef556
 Disallow: /classes

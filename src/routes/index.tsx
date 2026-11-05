@@ -6,25 +6,46 @@ import { Kicker, PageShell, Photo, Tag } from "@/components/yearbook/ui";
 import { classById, membersOfClass, recentlyAdded, useStore } from "@/lib/store";
 import { formatDate } from "@/lib/format";
 import { photos } from "@/lib/yearbook-data";
-import { PRIMARY_SAMPLE_ID } from "@/lib/sample-books";
+import { PRIMARY_SAMPLE_ID, SITE_URL } from "@/lib/sample-books";
 import { revealDelay } from "@/lib/reveal";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "OurYearbook — The yearbook your class keeps writing" },
+      { title: "Digital Yearbook for Your Class | OurYearbook" },
       {
         name: "description",
         content:
-          "A shared digital yearbook for your class. Every classmate adds photos and their own side of the story — and the book keeps growing years after graduation.",
+          "Create a private online yearbook with classmates. Share graduation photos, collect reunion stories, and write future letters in one growing class memory book.",
       },
-      { property: "og:title", content: "OurYearbook — The yearbook your class keeps writing" },
+      { property: "og:title", content: "Digital Yearbook for Your Class | OurYearbook" },
       {
         property: "og:description",
-        content: "One shared book for your class, written by everyone in it.",
+        content:
+          "A private online yearbook for graduation photos, reunion stories, and future letters.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Digital Yearbook for Your Class | OurYearbook" },
+      {
+        name: "twitter:description",
+        content: "Keep your class photos, stories, and future letters together.",
+      },
+    ],
+    links: [{ rel: "canonical", href: `${SITE_URL}/` }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "OurYearbook",
+          url: `${SITE_URL}/`,
+          inLanguage: "en",
+          description:
+            "A private digital yearbook for class photos, shared stories, and future letters.",
+        }),
+      },
     ],
   }),
   component: Home,
@@ -69,7 +90,7 @@ function Home() {
         <PageShell className="flex min-h-[600px] flex-col justify-center py-16 text-[#f6f1e6] md:min-h-[680px]">
           <div className="max-w-3xl animate-fade-up">
             <p className="text-[10px] uppercase tracking-[0.2em] text-[#f6f1e6]/70 sm:text-[11px] sm:tracking-[0.36em]">
-              Belonging · Storytelling · Revisit
+              A private digital yearbook · Written together
             </p>
             <h1 className="mt-5 font-serif text-4xl italic leading-[1.05] sm:text-5xl md:text-6xl">
               The yearbook your class
@@ -80,7 +101,11 @@ function Home() {
               four years later with the story you forgot to tell, and let the pages grow.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
+              <Button
+                asChild
+                size="lg"
+                className="bg-accent text-accent-foreground hover:bg-accent/90"
+              >
                 <Link to="/classes/new">
                   Create a Class Yearbook <ArrowRight />
                 </Link>
@@ -206,7 +231,12 @@ function Home() {
             </ol>
           </div>
           <div className="grid grid-cols-2 gap-4" data-reveal style={revealDelay(1)}>
-            <Photo src={photos.graduation} alt="Graduates throwing caps" rotate="-1.5deg" imgClassName="aspect-[4/5]" />
+            <Photo
+              src={photos.graduation}
+              alt="Graduates throwing caps"
+              rotate="-1.5deg"
+              imgClassName="aspect-[4/5]"
+            />
             <Photo
               src={photos.bigsur}
               alt="Friends at the coast"
@@ -228,6 +258,46 @@ function Home() {
               </Link>
             </div>
           </div>
+        </div>
+      </PageShell>
+      <PageShell className="border-t border-border py-16 md:py-20">
+        <Kicker>Before you start</Kicker>
+        <h2 className="mt-3 font-serif text-3xl">An online yearbook, beyond graduation</h2>
+        <div className="mt-8 grid gap-8 md:grid-cols-3">
+          <div>
+            <h3 className="font-medium">What is a digital yearbook?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              A shared class memory book online. Classmates add photos and signed stories, organized
+              by the year each event happened.
+            </p>
+          </div>
+          <div>
+            <h3 className="font-medium">Can we use it for a class reunion?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Yes. Collect old graduation photos and add reunion memories to the same book, so the
+              story continues after school.
+            </p>
+          </div>
+          <div>
+            <h3 className="font-medium">Can we make a digital time capsule?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Future letters stay sealed until your chosen opening date. Write to a classmate now
+              and return to the letter years later.
+            </p>
+          </div>
+        </div>
+        <div className="mt-12 border-t border-border pt-8">
+          <h2 className="font-serif text-2xl">The words we will remember</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Vibe coding, aura farming, parasocial: internet language changes fast. Our culture notes
+            explain emerging words, with examples and sources.
+          </p>
+          <Link
+            to="/trends"
+            className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4"
+          >
+            Explore new internet words and their meanings →
+          </Link>
         </div>
       </PageShell>
     </main>

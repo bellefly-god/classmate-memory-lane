@@ -238,6 +238,7 @@ export function SiteFooter() {
             </Link>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {/* /trends stays reachable via the sitemap; deliberately not linked from the footer. */}
             <Link to="/privacy" className="hover:text-foreground">
               Privacy
             </Link>

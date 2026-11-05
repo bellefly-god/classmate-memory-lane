@@ -303,7 +303,7 @@ function ClassHome() {
                 />
                 <div className="mt-6 grid gap-6 sm:grid-cols-3">
                   {recent.map((m, i) => (
-                    <MemoryCard key={m.id} memory={m} showAdded revealIndex={i} />
+                    <MemoryCard key={m.id} memory={m} showAdded={!isSample} revealIndex={i} />
                   ))}
                 </div>
               </div>

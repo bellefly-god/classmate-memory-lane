@@ -24,7 +24,7 @@ export type SampleBook = {
 
 /**
  * The two fictional international books used for marketing. These are the ONLY
- * class pages allowed in the search index — every real class book stays private
+ * books whose pages may enter the search index — every real class book stays private
  * and noindex.
  *
  * Keep this list in sync with `classes.is_sample = 1` in D1 (see
@@ -92,4 +92,17 @@ export function indexableSample(classId: string, matches: readonly unknown[]): S
   if (!book) return null;
   const live = bootstrapFromMatches(matches)?.classes.find((c) => c.id === classId);
   return live && live.isSample === false ? null : book;
+}
+
+// Child pages require live public data; missing or private books never fall back to indexable metadata.
+export function indexableSampleContent(classId: string, matches: readonly unknown[]) {
+  const book = sampleBookById(classId);
+  const data = bootstrapFromMatches(matches);
+  const live = data?.classes.find((c) => c.id === classId);
+  if (!book || live?.isSample !== true || !Array.isArray(data?.memories)) return null;
+  return {
+    book,
+    memories: data.memories.filter((memory) => memory.classId === classId),
+    chapters: live.chapters ?? [],
+  };
 }
