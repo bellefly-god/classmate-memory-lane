@@ -188,7 +188,7 @@ function MyClasses() {
                           params={{ classId: m.classId, memoryId: m.id }}
                           className="group flex gap-3"
                         >
-                          <img src={m.cover} alt="" className="h-14 w-20 shrink-0 object-cover" />
+                          <img src={m.cover} alt={m.title} className="h-14 w-20 shrink-0 object-cover" />
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-medium group-hover:underline">
                               {m.title}

@@ -31,8 +31,8 @@ export const Route = createFileRoute("/classes/$classId/years/$year")({
       };
     }
     const chapter = sample.chapters.find((item) => item.year === year);
-    const title = `${year}${chapter ? `: ${chapter.title}` : " memories"} · ${sample.book.school} | OurYearbook`;
-    const description = `Browse ${memories.length} memories from ${year} in the fictional ${sample.book.school} sample yearbook. ${chapter?.blurb ?? "Explore the class photos and shared stories from this year."}`;
+    const title = `${year}${chapter ? `: ${chapter.title}` : " memories"} · ${sample.book.shortSchool} | OurYearbook`;
+    const description = `${memories.length} memories from ${year} in the fictional ${sample.book.school} sample yearbook. ${chapter?.blurb ?? "Explore class photos and shared stories."}`;
     const url = `${sampleBookUrl(sample.book)}/years/${year}`;
     return {
       meta: [

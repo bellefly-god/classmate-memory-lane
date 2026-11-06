@@ -15,18 +15,28 @@ import { DemoNote, EmptyState, Kicker, PageShell } from "@/components/yearbook/u
 import { classById, membersOfClass, memoriesForMember, useStore } from "@/lib/store";
 import { photos } from "@/lib/yearbook-data";
 import { plural } from "@/lib/format";
+import { indexableSample } from "@/lib/sample-books";
 
 export const Route = createFileRoute("/classes/$classId/classmates")({
-  head: () => ({
-    meta: [
-    { name: "robots", content: "noindex" },
-      { title: "Classmates | OurYearbook" },
-      {
-        name: "description",
-        content: "The class directory: only classmates who joined and chose to be listed appear here.",
-      },
-    ],
-  }),
+  head: ({ params, matches }) => {
+    const sample = indexableSample(params.classId, matches);
+    return {
+      meta: [
+        { name: "robots", content: "noindex" },
+        {
+          title: sample
+            ? `Classmates · ${sample.shortSchool} | OurYearbook`
+            : "Classmates | OurYearbook",
+        },
+        {
+          name: "description",
+          content: sample
+            ? `The fictional ${sample.school} class directory. Classmates are made up and these pages are read-only.`
+            : "The class directory: only classmates who joined and chose to be listed appear here.",
+        },
+      ],
+    };
+  },
   component: gate("The classmate list", Classmates, "class"),
 });
 

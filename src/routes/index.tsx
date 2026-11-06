@@ -16,7 +16,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Create a private online yearbook with classmates. Share graduation photos, collect reunion stories, and write future letters in one growing class memory book.",
+          "Create a private online yearbook with classmates. Share graduation photos, collect reunion stories, and write letters to your future selves.",
       },
       { property: "og:title", content: "Digital Yearbook for Your Class | OurYearbook" },
       {

@@ -190,7 +190,7 @@ function MemberProfile() {
                     params={{ classId: c.id }}
                     className="flex items-center gap-4 border border-border bg-card p-4 hover:border-foreground/25"
                   >
-                    <img src={c.cover} alt="" className="h-14 w-20 shrink-0 object-cover" />
+                    <img src={c.cover} alt={`${c.title} cover`} className="h-14 w-20 shrink-0 object-cover" />
                     <span className="min-w-0">
                       <span className="block truncate font-serif text-lg">{c.title}</span>
                       <span className="block text-xs text-muted-foreground">

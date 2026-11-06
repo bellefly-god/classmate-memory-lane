@@ -101,7 +101,7 @@ export function SearchDialog({
                       className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left hover:bg-muted"
                     >
                       {m.cover ? (
-                        <img src={m.cover} alt="" className="h-10 w-14 shrink-0 object-cover" />
+                        <img src={m.cover} alt={m.title} className="h-10 w-14 shrink-0 object-cover" />
                       ) : null}
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{m.title}</span>

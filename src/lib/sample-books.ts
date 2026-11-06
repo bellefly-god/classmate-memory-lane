@@ -14,6 +14,8 @@ export type SampleBook = {
   label: string;
   title: string;
   school: string;
+  /** Compact school name for <title>, which Google truncates around ~60 chars. */
+  shortSchool: string;
   classOf: number;
   /** Root-relative cover path, turned into an absolute OG image URL. */
   cover: string;
@@ -36,12 +38,13 @@ const LAKESIDE: SampleBook = {
   label: "Lakeside sample book",
   title: "The World in One Classroom",
   school: "Lakeside International School",
+  shortSchool: "Lakeside",
   classOf: 2024,
   cover: "/media/demo/ls-graduation.jpg",
   coverWidth: 1536,
   coverHeight: 1024,
   description:
-    "A fictional sample yearbook for Lakeside International School, Class of 2024. Browse classmates, photos and the stories behind each memory — no sign-in needed.",
+    "A fictional sample yearbook for Lakeside International School, Class of 2024. Browse classmates, photos and shared stories — no sign-in needed.",
 };
 
 const KINGSBRIDGE: SampleBook = {
@@ -49,12 +52,13 @@ const KINGSBRIDGE: SampleBook = {
   label: "Kingsbridge sample book",
   title: "Ten Years On",
   school: "Kingsbridge International Academy",
+  shortSchool: "Kingsbridge",
   classOf: 2014,
   cover: "/media/demo/kb-reunion10.jpg",
   coverWidth: 1448,
   coverHeight: 1086,
   description:
-    "A fictional sample yearbook for Kingsbridge International Academy, Class of 2014. Ten years of reunions, photos and stories, told by the classmates who were there.",
+    "A fictional sample yearbook for Kingsbridge International Academy, Class of 2014. Reunions, photos and stories told by the classmates.",
 };
 
 export const SAMPLE_BOOKS: readonly SampleBook[] = [LAKESIDE, KINGSBRIDGE];

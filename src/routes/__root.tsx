@@ -121,7 +121,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:url", content: SITE_URL },
       { property: "og:image", content: `${SITE_URL}/media/demo/class-hero.jpg` },
       { property: "og:image:width", content: "1600" },
-      { property: "og:image:height", content: "900" },
+      { property: "og:image:height", content: "912" },
       { property: "og:image:alt", content: "Classmates watching the sunset together" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: `${SITE_URL}/media/demo/class-hero.jpg` },

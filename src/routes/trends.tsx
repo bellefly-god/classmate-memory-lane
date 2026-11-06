@@ -74,9 +74,9 @@ const words = [
   },
 ];
 
-const title = "New Internet Words: Vibe Coding, Aura Farming & More";
+const title = "Vibe Coding, Rage Bait & New Internet Words";
 const description =
-  "What do vibe coding, aura farming, parasocial, looksmaxxing, crashout, and rage bait mean? Read plain-English meanings, original examples, and dictionary sources.";
+  "Plain-English meanings, original examples and dictionary sources for vibe coding, aura farming, parasocial, looksmaxxing, crashout and rage bait.";
 
 export const Route = createFileRoute("/trends")({
   head: () => ({

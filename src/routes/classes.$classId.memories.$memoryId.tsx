@@ -55,8 +55,8 @@ export const Route = createFileRoute("/classes/$classId/memories/$memoryId")({
         ],
       };
     }
-    const title = `${memory.title} · ${sample.book.school} | OurYearbook`;
-    const description = `Explore ${memory.title}, a ${memory.year} memory in the fictional ${sample.book.school} sample yearbook, with photos and classmates' stories.`;
+    const title = `${memory.title} · ${sample.book.shortSchool} | OurYearbook`;
+    const description = `${memory.title}, a ${memory.year} memory from the fictional ${sample.book.school} sample yearbook. Photos and classmates' stories.`;
     const url = `${sampleBookUrl(sample.book)}/memories/${encodeURIComponent(memory.id)}`;
     return {
       meta: [
@@ -877,7 +877,7 @@ function MemoryDetail() {
                     {m.cover ? (
                       <img
                         src={m.cover}
-                        alt=""
+                        alt={m.title}
                         loading="lazy"
                         className="h-12 w-16 shrink-0 object-cover"
                       />

@@ -68,7 +68,7 @@ export const Route = createFileRoute("/classes/$classId/")({
       };
     }
 
-    const title = `${sample.title} · ${sample.school} | OurYearbook`;
+    const title = `${sample.title} · ${sample.shortSchool} | OurYearbook`;
     const url = sampleBookUrl(sample);
     const image = `${SITE_URL}${sample.cover}`;
     return {
@@ -324,7 +324,7 @@ function ClassHome() {
                   >
                     <img
                       src={revisit.cover}
-                      alt=""
+                      alt={revisit.title}
                       className="h-52 w-full object-cover opacity-85 transition-opacity group-hover:opacity-100 lg:h-64"
                     />
                     <div className="p-6">
