@@ -267,37 +267,30 @@ function Home() {
           <div>
             <h3 className="font-medium">What is a digital yearbook?</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              A shared class memory book online. Classmates add photos and signed stories, organized
-              by the year each event happened.
+              A digital yearbook is a shared class memory book online, not a PDF copy of a printed
+              one. Classmates add photos and signed stories, and every page is filed under the year
+              the event actually happened. A story written years later still sits beside the ones
+              written at the time, so the book keeps growing long after graduation.
             </p>
           </div>
           <div>
             <h3 className="font-medium">Can we use it for a class reunion?</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Yes. Collect old graduation photos and add reunion memories to the same book, so the
-              story continues after school.
+              Yes — a class reunion is one of the reasons the book stays open. Add old graduation
+              photos and new reunion photos to the same pages, then let everyone write what they
+              remember about those days. Each upload lands in the year it was taken, so years of the
+              class stay in one place instead of scattered across group chats.
             </p>
           </div>
           <div>
             <h3 className="font-medium">Can we make a digital time capsule?</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Future letters stay sealed until your chosen opening date. Write to a classmate now
-              and return to the letter years later.
+              Yes. Think of it as a digital time capsule: a letter that stays sealed until the
+              opening date you choose — one, three, five or ten years from now. Write a letter to a
+              classmate or to your future self, and the letter waits in the book until that date.
+              A draft is kept in your browser while you write.
             </p>
           </div>
-        </div>
-        <div className="mt-12 border-t border-border pt-8">
-          <h2 className="font-serif text-2xl">The words we will remember</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Vibe coding, aura farming, parasocial: internet language changes fast. Our culture notes
-            explain emerging words, with examples and sources.
-          </p>
-          <Link
-            to="/trends"
-            className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4"
-          >
-            Explore new internet words and their meanings →
-          </Link>
         </div>
       </PageShell>
     </main>
