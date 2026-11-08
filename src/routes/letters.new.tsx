@@ -303,8 +303,8 @@ function NewLetter() {
             <span>
               Tell {recipient ? recipient.name.split(" ")[0] : "them"} a letter is waiting
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                They'll see a sealed envelope and the opening date — never the text. No email is
-                sent yet.
+                They'll see a sealed envelope and the opening date, never the words. Turn this off
+                and the letter stays hidden until its opening date.
               </span>
             </span>
           </label>
@@ -360,7 +360,7 @@ function NewLetter() {
             <Link to="/letters" className="text-primary underline underline-offset-4">
               Open the letter box
             </Link>{" "}
-            and move the demo clock forward.
+            — sealed letters show only who wrote them and the opening date until that day arrives.
           </p>
         </div>
       </PageShell>

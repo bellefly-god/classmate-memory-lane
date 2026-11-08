@@ -195,8 +195,9 @@ function Classmates() {
         </div>
 
         <DemoNote className="mt-6">
-          Demo: profile photos are placeholders. In production, portraits are optional — a classmate
-          can stay listed with initials only, and people who never join never get a public profile.
+          Portraits are optional — a classmate can stay listed with initials only, and people who
+          never join never get a public profile. In the sample yearbook, classmates and photos are
+          fictional and the pages are read-only.
         </DemoNote>
       </PageShell>
 

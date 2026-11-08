@@ -176,8 +176,7 @@ function MyClasses() {
                   <CalendarHeart className="h-4 w-4 text-accent" /> This month in your class
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Anniversary look-back for {monthLong(state.demoNow)} — demo time is{" "}
-                  {formatDate(state.demoNow)}.
+                  Memories from {monthLong(state.demoNow)} in years gone by.
                 </p>
                 {anniversaries.length ? (
                   <ul className="mt-4 space-y-4">

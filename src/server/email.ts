@@ -2,8 +2,10 @@ import { getBindings, type D1Database } from "./env";
 
 /**
  * Email is optional infrastructure. When `EMAIL_API_KEY` is not set the app
- * behaves exactly as before — preferences still save, but nothing is queued and
- * the UI says delivery isn't switched on yet.
+ * behaves exactly as before — preferences still save, but nothing is queued or
+ * sent and the UI says delivery isn't switched on yet. When it is set,
+ * time-sensitive mail goes out on the request path (`deliverNow`) while bulk
+ * notices are queued for the nightly job.
  */
 const DEFAULT_FROM = "OurYearbook <hello@pagecleans.com>";
 const DEFAULT_ORIGIN = "https://ouryearbook.pagecleans.com";
@@ -36,6 +38,15 @@ export type Mail = {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function deliver(mail: Mail): Promise<void> {
   const { EMAIL_API_KEY, EMAIL_FROM } = getBindings();
   if (!EMAIL_API_KEY) throw new Error("EMAIL_API_KEY is not configured");
@@ -50,7 +61,7 @@ async function deliver(mail: Mail): Promise<void> {
       from: EMAIL_FROM ?? DEFAULT_FROM,
       to: [mail.to],
       subject: mail.subject,
-      html: `<div style="font-family:Georgia,serif;font-size:15px;line-height:1.7;color:#173D32">${mail.text.replace(/\n/g, "<br>")}</div>`,
+      html: `<div style="font-family:Georgia,serif;font-size:15px;line-height:1.7;color:#173D32">${escapeHtml(mail.text).replace(/\n/g, "<br>")}</div>`,
       text: mail.text,
     }),
   });
@@ -58,6 +69,27 @@ async function deliver(mail: Mail): Promise<void> {
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     throw new Error(`provider ${response.status}: ${detail.slice(0, 200)}`);
+  }
+}
+
+export type DeliverReport = { delivered: boolean; error?: string | undefined };
+
+/**
+ * Transactional mail that must arrive inside its own lifetime — a password
+ * reset link expires in an hour, so it cannot wait for the nightly outbox.
+ * Runs on the request path and never throws: the caller keeps one uniform
+ * response whether the provider is up, down, or the address is unknown.
+ */
+export async function deliverNow(mail: Mail): Promise<DeliverReport> {
+  try {
+    await deliver(mail);
+    return { delivered: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 300) : "unknown";
+    // The response is intentionally uniform, so the log is the only place a
+    // failed transactional send can be noticed.
+    console.warn(`[email] deliverNow failed: ${message}`);
+    return { delivered: false, error: message };
   }
 }
 
@@ -165,11 +197,13 @@ export function anniversaryMail(
   className: string,
   count: number,
   link: string,
+  period: string,
 ): Mail {
+  const noun = count === 1 ? "memory" : "memories";
   return {
     to,
     name,
-    subject: `${count} ${count === 1 ? "memory" : "memories"} from ${className}, ${new Date().getFullYear()}`,
-    text: `Hi ${name},\n\n${count} ${count === 1 ? "memory" : "memories"} in ${className} ${count === 1 ? "has" : "have"} an anniversary this month.\n\n${link}${sign()}`,
+    subject: `${count} ${noun} from ${className}`,
+    text: `Hi ${name},\n\n${count} ${noun} in ${className} ${count === 1 ? "has" : "have"} an anniversary ${period}.\n\n${link}${sign()}`,
   };
 }

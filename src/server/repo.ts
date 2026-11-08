@@ -329,23 +329,34 @@ export async function bootstrap(userId: string | null, signedIn: boolean): Promi
     : { results: [] as LetterRow[] };
 
   const now = today();
-  letters = letterRows.results.map((row) => {
-    const mine = row.from_id === userId;
-    const unlocked = row.open_at.slice(0, 10) <= now;
-    const letter: FutureLetter = {
-      id: row.id,
-      classId: row.class_id,
-      fromId: row.from_id,
-      toId: row.to_id,
-      createdAt: row.created_at,
-      openAt: row.open_at,
-      tellRecipient: row.tell_recipient === 1,
-      revokedAt: row.revoked_at ?? undefined,
-      readAt: row.read_at ?? undefined,
-    };
-    if (mine || unlocked) letter.body = row.body;
-    return letter;
-  });
+  letters = letterRows.results
+    .filter((row) => {
+      const mine = row.from_id === userId;
+      const unlocked = row.open_at.slice(0, 10) <= now;
+      if (mine) return true;
+      // A withdrawn letter must never reach the recipient, not even as data.
+      if (row.revoked_at) return false;
+      // "Tell them a letter is waiting" controls the sealed-envelope notice.
+      if (!unlocked && row.tell_recipient !== 1) return false;
+      return true;
+    })
+    .map((row) => {
+      const mine = row.from_id === userId;
+      const unlocked = row.open_at.slice(0, 10) <= now;
+      const letter: FutureLetter = {
+        id: row.id,
+        classId: row.class_id,
+        fromId: row.from_id,
+        toId: row.to_id,
+        createdAt: row.created_at,
+        openAt: row.open_at,
+        tellRecipient: row.tell_recipient === 1,
+        revokedAt: row.revoked_at ?? undefined,
+        readAt: row.read_at ?? undefined,
+      };
+      if (mine || unlocked) letter.body = row.body;
+      return letter;
+    });
 
   const me = meRow ? toMember(meRow) : undefined;
 
@@ -881,6 +892,30 @@ export async function updateProfile(userId: string, patch: ProfilePatch) {
   }
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_LETTER_YEARS = 50;
+
+/**
+ * `open_at` is a UTC calendar day. A plain `<= today()` string comparison lets
+ * malformed values through and would create a letter that can never unlock, so
+ * validate the shape, the real calendar date and a sane upper bound here.
+ */
+function futureOpenAt(raw: string): string {
+  const value = raw.trim();
+  if (!ISO_DATE_RE.test(value)) throw new Error("Pick a valid opening date.");
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new Error("Pick a valid opening date.");
+  }
+  if (value <= today()) throw new Error("Pick a date in the future.");
+  const limit = new Date();
+  limit.setUTCFullYear(limit.getUTCFullYear() + MAX_LETTER_YEARS);
+  if (value > limit.toISOString().slice(0, 10)) {
+    throw new Error(`Pick an opening date within the next ${MAX_LETTER_YEARS} years.`);
+  }
+  return value;
+}
+
 export async function createLetter(userId: string, input: LetterInput) {
   const { DB: db } = getBindings();
   await assertSchema(db);
@@ -891,7 +926,7 @@ export async function createLetter(userId: string, input: LetterInput) {
 
   const body = input.body.trim();
   if (body.length < 10) throw new Error("Write at least a couple of sentences.");
-  if (input.openAt <= today()) throw new Error("Pick a date in the future.");
+  const openAt = futureOpenAt(input.openAt);
 
   const id = uid("letter");
   await db
@@ -899,7 +934,7 @@ export async function createLetter(userId: string, input: LetterInput) {
       `INSERT INTO letters (id, class_id, from_id, to_id, body, created_at, open_at, tell_recipient)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, input.classId, userId, input.toId, body, today(), input.openAt, input.tellRecipient ? 1 : 0)
+    .bind(id, input.classId, userId, input.toId, body, today(), openAt, input.tellRecipient ? 1 : 0)
     .run();
   return id;
 }
@@ -919,11 +954,11 @@ export async function updateLetter(userId: string, id: string, patch: { body: st
 
   const body = patch.body.trim();
   if (body.length < 10) throw new Error("Write at least a couple of sentences.");
-  if (patch.openAt <= today()) throw new Error("Pick a date in the future.");
+  const openAt = futureOpenAt(patch.openAt);
 
   await db
     .prepare("UPDATE letters SET body = ?, open_at = ?, tell_recipient = ? WHERE id = ?")
-    .bind(body, patch.openAt, patch.tellRecipient ? 1 : 0, id)
+    .bind(body, openAt, patch.tellRecipient ? 1 : 0, id)
     .run();
 }
 
@@ -944,16 +979,18 @@ export async function markLetterRead(userId: string, id: string) {
   const { DB: db } = getBindings();
   await assertSchema(db);
   await db
-    .prepare("UPDATE letters SET read_at = ? WHERE id = ? AND to_id = ?")
+    .prepare(
+      "UPDATE letters SET read_at = ? WHERE id = ? AND to_id = ? AND revoked_at IS NULL",
+    )
     .bind(today(), id, userId)
     .run();
 }
 
 /**
- * Returns a letter body. Sealed letters stay sealed against the real clock;
- * `asOf` only exists so the prototype's demo clock can preview the unlocked UI.
+ * Returns a letter body. Sealed letters stay sealed against the real clock —
+ * authors can read their own words, recipients only once `open_at` has passed.
  */
-export async function openLetter(userId: string, id: string, asOf?: string) {
+export async function openLetter(userId: string, id: string) {
   const { DB: db } = getBindings();
   await assertSchema(db);
   const row = await db
@@ -964,8 +1001,7 @@ export async function openLetter(userId: string, id: string, asOf?: string) {
   if (row.revoked_at) throw new Error("This letter was withdrawn.");
 
   const unlocked = row.open_at.slice(0, 10) <= today();
-  const demoUnlocked = Boolean(asOf && row.open_at.slice(0, 10) <= asOf);
-  if (!unlocked && !demoUnlocked && row.from_id !== userId) {
+  if (!unlocked && row.from_id !== userId) {
     throw new Error("This letter is still sealed.");
   }
 

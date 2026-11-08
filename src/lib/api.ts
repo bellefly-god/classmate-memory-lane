@@ -29,13 +29,13 @@ export const fetchBootstrap = createServerFn({ method: "GET" }).handler(
 );
 
 export const fetchLetterBody = createServerFn({ method: "POST" })
-  .validator((data: { id: string; asOf?: string }) => data)
+  .validator((data: { id: string }) => data)
   .handler(async ({ data }) => {
     const { writeCtx } = await import("@/server/ctx");
     const { openLetter } = await import("@/server/repo");
     try {
       const { viewer } = await writeCtx();
-      const letter = await openLetter(viewer.userId, data.id, data.asOf);
+      const letter = await openLetter(viewer.userId, data.id);
       return { ok: true as const, body: letter.body, openAt: letter.openAt };
     } catch (error) {
       return { ok: false as const, error: error instanceof Error ? error.message : "Could not open this letter." };
@@ -365,14 +365,18 @@ export const requestPasswordResetFn = createServerFn({ method: "POST" })
   .handler(
     async ({
       data,
-    }): Promise<{ ok: true; sent: boolean; reason: "queued" | "email-off" } | { ok: false; error: string }> => {
+    }): Promise<{ ok: true; sent: boolean; reason: "sent" | "queued" | "email-off" } | { ok: false; error: string }> => {
       const { requestPasswordReset } = await import("@/server/ops");
       try {
         const result = await requestPasswordReset(data.email);
         return { ok: true, ...result };
       } catch (error) {
-        const result = fail(error);
-        return result.ok ? { ok: true, sent: true, reason: "queued" } : result;
+        // `fail()` is typed as the wide `Result` union; construct the error
+        // shape directly so this handler stays exhaustive.
+        return {
+          ok: false as const,
+          error: error instanceof Error ? error.message : "Something went wrong. Please try again.",
+        };
       }
     },
   );

@@ -3,6 +3,7 @@ import { assertSchema } from "./schema";
 import { consumeRateLimit, clientFingerprint, endAllSessions } from "./auth";
 import { hashPassword, passwordProblem, sha256Hex } from "./password";
 import {
+  deliverNow,
   emailConfigured,
   flushOutbox,
   letterUnlockedMail,
@@ -49,7 +50,7 @@ export async function requestPasswordReset(rawEmail: string) {
     .bind(email)
     .first<{ id: string; name: string }>();
 
-  if (!row) return { sent: true, reason: "queued" as const };
+  if (!row) return { sent: true, reason: "sent" as const };
 
   const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
   const tokenHash = await sha256Hex(token);
@@ -65,12 +66,19 @@ export async function requestPasswordReset(rawEmail: string) {
     .bind(tokenHash, row.id, created, expires)
     .run();
 
-  await queueEmail(
-    db,
-    "password_reset",
-    passwordResetMail(email, row.name, `${publicOrigin()}/reset-password?token=${token}`),
+  // A reset link lives for one hour, so it cannot wait for the nightly outbox.
+  // Deliver on the request path; only a provider failure falls back to the queue.
+  // Every branch returns the same shape so account existence and provider health
+  // are never revealed.
+  const mail = passwordResetMail(
+    email,
+    row.name,
+    `${publicOrigin()}/reset-password?token=${token}`,
   );
+  const result = await deliverNow(mail);
+  if (result.delivered) return { sent: true, reason: "sent" as const };
 
+  await queueEmail(db, "password_reset", mail);
   return { sent: true, reason: "queued" as const };
 }
 
@@ -177,16 +185,47 @@ async function pruneBackups(media: R2Bucket) {
   return stale.length;
 }
 
-/** Which months a person with this rhythm should hear from us. */
-function dueThisMonth(frequency: string, month: number) {
-  if (frequency === "monthly") return true;
-  if (frequency === "quarterly") return [1, 4, 7, 10].includes(month);
-  return month === 1;
+type AnnivWindow = { claimKey: string; months: string[]; label: string };
+
+/**
+ * Decouples "are there anniversaries?" from "is this the month we may send?".
+ * A rhythm defines both the months whose memories are summarised and the claim
+ * key that makes the summary once-per-period. Under the old logic the default
+ * `yearly` rhythm only ran in January *and* only matched January memories, so
+ * every other month was permanently silent.
+ */
+function anniversaryWindow(frequency: string, now: Date): AnnivWindow | null {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1;
+  const pad = (m: number) => String(m).padStart(2, "0");
+
+  if (frequency === "monthly") {
+    return { claimKey: `${year}-${pad(month)}`, months: [pad(month)], label: "this month" };
+  }
+  if (frequency === "quarterly") {
+    if (![1, 4, 7, 10].includes(month)) return null;
+    return {
+      claimKey: `${year}-Q${Math.floor((month - 1) / 3) + 1}`,
+      months: [month, month + 1, month + 2].map(pad),
+      label: "this quarter",
+    };
+  }
+  // yearly: one January summary covering the whole year, so a memory from any
+  // month can still reach someone who keeps the default rhythm.
+  if (month !== 1) return null;
+  return {
+    claimKey: `${year}`,
+    months: Array.from({ length: 12 }, (_, i) => pad(i + 1)),
+    label: "this year",
+  };
 }
 
 async function notifyUnlockedLetters(db: D1Database) {
   if (!emailConfigured()) return 0;
   const day = today();
+  // No lower bound. A missed night (paused workflow, failed run, schedule
+  // drift) must never make a letter permanently un-notifiable: `claimOnce` is
+  // the only "sent once" guard, so re-running the job is always safe.
   const rows = await db
     .prepare(
       `SELECT l.id, u.email, u.name AS to_name, f.name AS from_name
@@ -198,10 +237,9 @@ async function notifyUnlockedLetters(db: D1Database) {
           AND l.revoked_at IS NULL
           AND p.letter_emails = 1
           AND substr(l.open_at, 1, 10) <= ?
-          AND substr(l.open_at, 1, 10) >= date(?, '-2 day')
-        LIMIT 50`,
+        LIMIT 200`,
     )
-    .bind(day, day)
+    .bind(day)
     .all<{ id: string; email: string; to_name: string; from_name: string }>();
 
   let queued = 0;
@@ -221,14 +259,14 @@ async function notifyUnlockedLetters(db: D1Database) {
 async function notifyAnniversaries(db: D1Database) {
   if (!emailConfigured()) return 0;
   const now = new Date();
-  const month = now.getUTCMonth() + 1;
-  const monthKey = `${now.getUTCFullYear()}-${String(month).padStart(2, "0")}`;
-  const mm = String(month).padStart(2, "0");
+  const year = String(now.getUTCFullYear());
 
+  // Group by (user, class, event month) so each rhythm can sum only the months
+  // inside its own window. The event month is no longer a send-time filter.
   const rows = await db
     .prepare(
       `SELECT u.id AS user_id, u.email, u.name, c.id AS class_id, c.title,
-              COUNT(*) AS n, p.frequency
+              substr(m.event_date, 6, 2) AS mm, COUNT(*) AS n, p.frequency
          FROM memories m
          JOIN classes c ON c.id = m.class_id
          JOIN memberships ms ON ms.class_id = m.class_id
@@ -236,35 +274,67 @@ async function notifyAnniversaries(db: D1Database) {
          JOIN prefs p ON p.user_id = u.id
         WHERE p.anniversary_emails = 1
           AND c.is_sample = 0
-          AND substr(m.event_date, 6, 2) = ?
           AND substr(m.event_date, 1, 4) < ?
-        GROUP BY u.id, c.id
-        LIMIT 100`,
+        GROUP BY u.id, c.id, substr(m.event_date, 6, 2)
+        LIMIT 500`,
     )
-    .bind(mm, String(now.getUTCFullYear()))
+    .bind(year)
     .all<{
       user_id: string;
       email: string;
       name: string;
       class_id: string;
       title: string;
+      mm: string;
       n: number;
       frequency: string;
     }>();
 
-  let queued = 0;
+  type Summary = {
+    userId: string;
+    email: string;
+    name: string;
+    classId: string;
+    title: string;
+    count: number;
+    window: AnnivWindow;
+  };
+  const summaries = new Map<string, Summary>();
+
   for (const row of rows.results) {
-    if (!dueThisMonth(row.frequency, month)) continue;
-    if (!(await claimOnce(db, `anniv:${monthKey}:${row.user_id}:${row.class_id}`))) continue;
+    const window = anniversaryWindow(row.frequency, now);
+    if (!window || !window.months.includes(row.mm)) continue;
+    const key = `${row.user_id}:${row.class_id}`;
+    const existing = summaries.get(key);
+    if (existing) {
+      existing.count += row.n;
+    } else {
+      summaries.set(key, {
+        userId: row.user_id,
+        email: row.email,
+        name: row.name,
+        classId: row.class_id,
+        title: row.title,
+        count: row.n,
+        window,
+      });
+    }
+  }
+
+  let queued = 0;
+  for (const summary of summaries.values()) {
+    const claim = `anniv:${summary.window.claimKey}:${summary.userId}:${summary.classId}`;
+    if (!(await claimOnce(db, claim))) continue;
     await queueEmail(
       db,
       "anniversary",
       anniversaryMail(
-        row.email,
-        row.name,
-        row.title,
-        row.n,
-        `${publicOrigin()}/classes/${row.class_id}`,
+        summary.email,
+        summary.name,
+        summary.title,
+        summary.count,
+        `${publicOrigin()}/classes/${summary.classId}`,
+        summary.window.label,
       ),
     );
     queued += 1;

@@ -271,9 +271,9 @@ function LettersPage() {
         </section>
 
         <DemoNote className="mt-10 max-w-2xl">
-          Demo: sealed letters hide their body entirely, exactly as they would in production. Real
-          delivery (email reminders, unlock jobs, unsubscribe logs) is not wired up yet —
-          the seeded letters show both states: one already unlocked, three still sealed.
+          Sealed letters hide their words entirely. If you turn on letter reminders in Settings,
+          we'll email you when one unlocks — the letter itself always opens here. You can edit or
+          withdraw a letter until its opening date.
         </DemoNote>
       </PageShell>
 

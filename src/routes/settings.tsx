@@ -107,7 +107,7 @@ function Settings() {
 
           <Row
             title="Anniversary look-backs"
-            description="One email a year when a memory from your class has its anniversary. Off by default; you can change the rhythm below."
+            description="A look-back when memories from your class have their anniversary, no more often than the rhythm below. Off by default."
           >
             <Switch
               checked={state.prefs.anniversaryEmails}
@@ -135,7 +135,7 @@ function Settings() {
 
           <Row
             title="Email rhythm"
-            description="How often the class may email you at most. Nothing is sent yet — delivery is not switched on in this build."
+            description="How often anniversary look-backs may reach you. Letter-unlock reminders go out when they happen, regardless of this rhythm."
           >
             <select
               value={state.prefs.frequency}
@@ -223,9 +223,9 @@ function Settings() {
         </div>
 
         <DemoNote className="mt-6">
-          Profile and preference changes are saved to Cloudflare D1 as you type. Still missing in
-          this build: password reset by email, email delivery, account deletion and a moderation
-          queue for reports.
+          Profile and preference changes are saved to Cloudflare D1 as you type. Password reset by
+          email and email delivery are switched on. Account deletion and a moderation queue for
+          reports are still on the to-do list.
         </DemoNote>
       </PageShell>
 
