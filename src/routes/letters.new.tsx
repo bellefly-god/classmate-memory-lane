@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { MemberAvatar } from "@/components/yearbook/avatar";
 import { DemoNote, EmptyState, Kicker, PageShell } from "@/components/yearbook/ui";
 import { classesOfMember, membersOfClass, useStore } from "@/lib/store";
-import { formatDate } from "@/lib/format";
+import { addDaysUtc, addYearsUtc, formatDate, todayIso } from "@/lib/format";
 
 const DRAFT_KEY = "oy_letter_draft";
 
@@ -35,13 +35,7 @@ export const Route = createFileRoute("/letters/new")({
   component: gate("Writing a letter", NewLetter),
 });
 
-const inYears = (n: number) => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() + n);
-  return d.toISOString().slice(0, 10);
-};
-
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const inYears = (n: number) => addYearsUtc(todayIso(), n);
 
 type FormErrors = { to?: string; body?: string; openAt?: string };
 
@@ -89,7 +83,7 @@ function NewLetter() {
       if (draft.openAt) setOpenAt(draft.openAt);
       if (typeof draft.tellRecipient === "boolean") setTellRecipient(draft.tellRecipient);
       setHasDraft(true);
-      toast("Draft restored", { description: `Saved ${formatDate(draft.savedAt ?? todayStr())}.` });
+      toast("Draft restored", { description: `Saved ${formatDate(draft.savedAt ?? todayIso())}.` });
     } catch {
       // ignore corrupt draft
     }
@@ -161,7 +155,7 @@ function NewLetter() {
     if (!toId) next.to = "Choose who this letter is for.";
     if (body.trim().length < 10) next.body = "Write at least a couple of sentences.";
     if (!openAt) next.openAt = "Choose the date it should unlock.";
-    else if (openAt <= todayStr()) next.openAt = "Pick a date in the future — that's the whole point.";
+    else if (openAt <= todayIso()) next.openAt = "Pick a date in the future — that's the whole point.";
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -224,7 +218,7 @@ function NewLetter() {
                 id="openAt"
                 type="date"
                 value={openAt}
-                min={todayStr()}
+                min={addDaysUtc(todayIso(), 1)}
                 onChange={(e) => setOpenAt(e.target.value)}
                 className="mt-1.5"
                 aria-invalid={Boolean(errors.openAt)}
@@ -242,6 +236,10 @@ function NewLetter() {
                 ))}
               </div>
               {errors.openAt ? <p className="mt-1.5 text-xs text-destructive">{errors.openAt}</p> : null}
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Opening dates are UTC calendar days — the letter unlocks as soon as that UTC day
+                begins, wherever you are.
+              </p>
             </div>
           </div>
 

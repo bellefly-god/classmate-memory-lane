@@ -1,4 +1,5 @@
 import type { D1Database, R2Bucket } from "./env";
+import { todayIso } from "../lib/format";
 
 const MIME_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -44,7 +45,7 @@ function looksLikeImage(bytes: Uint8Array, mime: string): boolean {
  * for a single account.
  */
 export async function reserveUploadQuota(db: D1Database, userId: string, bytes: number) {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = todayIso();
   const row = await db
     .prepare("SELECT count, bytes FROM upload_quota WHERE user_id = ? AND day = ?")
     .bind(userId, day)

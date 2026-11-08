@@ -7,6 +7,7 @@ import {
   countSessions,
 } from "./auth";
 import { hashPassword, verifyPassword, passwordProblem, fakeVerify } from "./password";
+import { addDaysUtc, addYearsUtc, todayIso as today } from "../lib/format";
 import type {
   Bootstrap,
   ClassInput,
@@ -140,7 +141,6 @@ const parseJson = <T,>(value: string | null | undefined, fallback: T): T => {
   }
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
 const toMember = (r: UserRow): Member => ({
@@ -665,11 +665,7 @@ export async function updateMemory(userId: string, memoryId: string, patch: Memo
 /** How long an invite link stays usable before the owner has to send a new one. */
 const INVITE_DAYS = 90;
 
-const addDays = (days: number) => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
+const addDays = (days: number) => addDaysUtc(today(), days);
 
 export async function createClass(userId: string, input: ClassInput) {
   const { DB: db } = getBindings();
@@ -908,9 +904,8 @@ function futureOpenAt(raw: string): string {
     throw new Error("Pick a valid opening date.");
   }
   if (value <= today()) throw new Error("Pick a date in the future.");
-  const limit = new Date();
-  limit.setUTCFullYear(limit.getUTCFullYear() + MAX_LETTER_YEARS);
-  if (value > limit.toISOString().slice(0, 10)) {
+  const limit = addYearsUtc(today(), MAX_LETTER_YEARS);
+  if (value > limit) {
     throw new Error(`Pick an opening date within the next ${MAX_LETTER_YEARS} years.`);
   }
   return value;

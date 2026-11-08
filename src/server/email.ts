@@ -1,4 +1,5 @@
 import { getBindings, type D1Database } from "./env";
+import { todayIso as today } from "../lib/format";
 
 /**
  * Email is optional infrastructure. When `EMAIL_API_KEY` is not set the app
@@ -35,8 +36,6 @@ export type Mail = {
   /** Plain text. The HTML part is derived from it so the two never drift. */
   text: string;
 };
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 function escapeHtml(text: string): string {
   return text
@@ -124,25 +123,48 @@ export async function queueEmail(
     .run();
 }
 
-export type FlushReport = { sent: number; failed: number; skipped: boolean };
+export type FlushReport = { sent: number; failed: number; dead: number; skipped: boolean };
 
-/** Drains due messages. Safe to call repeatedly. */
+/**
+ * Drains due messages. Safe to call repeatedly *and* concurrently: every row is
+ * claimed with a conditional UPDATE before any provider call, so two overlapping
+ * maintenance runs cannot deliver the same message twice. No migration is
+ * needed — `attempts` doubles as the claim token and the retry counter.
+ */
 export async function flushOutbox(db: D1Database, limit = 25): Promise<FlushReport> {
-  if (!emailConfigured()) return { sent: 0, failed: 0, skipped: true };
+  if (!emailConfigured()) return { sent: 0, failed: 0, dead: 0, skipped: true };
 
   const due = await db
     .prepare(
-      `SELECT id, to_email, to_name, subject, body FROM email_outbox
+      `SELECT id, to_email, to_name, subject, body, attempts FROM email_outbox
         WHERE sent_at IS NULL AND attempts < ? AND send_at <= ?
         ORDER BY send_at ASC LIMIT ?`,
     )
     .bind(MAX_ATTEMPTS, today(), limit)
-    .all<{ id: string; to_email: string; to_name: string; subject: string; body: string }>();
+    .all<{
+      id: string;
+      to_email: string;
+      to_name: string;
+      subject: string;
+      body: string;
+      attempts: number;
+    }>();
 
   let sent = 0;
   let failed = 0;
 
   for (const row of due.results) {
+    // Atomic claim. A second run selected the same `attempts` value but its
+    // conditional UPDATE matches zero rows, so it skips instead of re-sending.
+    const claimed = await db
+      .prepare(
+        `UPDATE email_outbox SET attempts = attempts + 1
+          WHERE id = ? AND sent_at IS NULL AND attempts = ?`,
+      )
+      .bind(row.id, row.attempts)
+      .run();
+    if ((claimed.meta?.changes ?? 0) === 0) continue;
+
     try {
       await deliver({
         to: row.to_email,
@@ -151,20 +173,37 @@ export async function flushOutbox(db: D1Database, limit = 25): Promise<FlushRepo
         text: row.body,
       });
       await db
-        .prepare("UPDATE email_outbox SET sent_at = ? WHERE id = ?")
+        .prepare(
+          "UPDATE email_outbox SET sent_at = ?, last_error = NULL WHERE id = ? AND sent_at IS NULL",
+        )
         .bind(new Date().toISOString(), row.id)
         .run();
       sent += 1;
     } catch (error) {
       failed += 1;
       await db
-        .prepare("UPDATE email_outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?")
+        .prepare("UPDATE email_outbox SET last_error = ? WHERE id = ?")
         .bind(error instanceof Error ? error.message.slice(0, 300) : "unknown", row.id)
         .run();
     }
   }
 
-  return { sent, failed, skipped: false };
+  // Dead letters: exhausted all retries and still unsent. There is no dead-letter
+  // column, so surface the count in the report and in the Worker log instead of
+  // leaving them silently stranded in the outbox.
+  const deadRow = await db
+    .prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE sent_at IS NULL AND attempts >= ?")
+    .bind(MAX_ATTEMPTS)
+    .first<{ n: number }>();
+  const dead = deadRow?.n ?? 0;
+
+  if (failed > 0 || dead > 0) {
+    console.warn(
+      `[email] flush: sent=${sent} failed=${failed} dead=${dead} (dead exhausted ${MAX_ATTEMPTS} attempts)`,
+    );
+  }
+
+  return { sent, failed, dead, skipped: false };
 }
 
 /* ------------------------------------------------------------------ */

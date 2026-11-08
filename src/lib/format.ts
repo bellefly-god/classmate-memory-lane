@@ -1,4 +1,6 @@
-// Date helpers. Every date in the demo data is an ISO string (yyyy-mm-dd).
+// Date helpers. Every calendar date in OurYearbook is a UTC `yyyy-mm-dd`
+// string — never a local Date and never a timestamp. Keep all arithmetic in
+// UTC so a reader in UTC+8 and a reader in UTC-8 agree on the same opening day.
 
 const MONTHS = [
   "Jan",
@@ -88,8 +90,30 @@ export function humanCountdown(target: string, now: string) {
   return `Opens in ${Math.round(days / 365)} years`;
 }
 
+/** Today's UTC calendar day. Single source shared by the client and server. */
 export function todayIso() {
   return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Adds calendar years to a UTC date using UTC arithmetic. The old
+ * `getFullYear()`/`setFullYear()` version mixed local time with
+ * `toISOString()` and shifted the result by a day for anyone east/west of UTC.
+ * Feb 29 clamps to Feb 28 when the target year is not a leap year.
+ */
+export function addYearsUtc(iso: string, years: number) {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  const month = (m ?? 1) - 1;
+  const target = new Date(Date.UTC((y ?? 0) + years, month, d ?? 1));
+  if (target.getUTCMonth() !== month) target.setUTCDate(0);
+  return target.toISOString().slice(0, 10);
+}
+
+/** Adds whole UTC calendar days to a `yyyy-mm-dd` date. `days` may be negative. */
+export function addDaysUtc(iso: string, days: number) {
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 export function plural(n: number, one: string, many = `${one}s`) {

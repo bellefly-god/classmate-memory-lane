@@ -1,4 +1,5 @@
 import { getBindings, type D1Database, type R2Bucket } from "./env";
+import { todayIso as today } from "../lib/format";
 import { assertSchema } from "./schema";
 import { consumeRateLimit, clientFingerprint, endAllSessions } from "./auth";
 import { hashPassword, passwordProblem, sha256Hex } from "./password";
@@ -13,7 +14,6 @@ import {
   queueEmail,
 } from "./email";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const nowIso = () => new Date().toISOString();
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
 
@@ -348,7 +348,7 @@ export type MaintenanceReport = {
   pruned: { sessions: number; resets: number; rateLimits: number };
   lettersQueued: number;
   anniversariesQueued: number;
-  email: { configured: boolean; sent: number; failed: number };
+  email: { configured: boolean; sent: number; failed: number; dead: number };
 };
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -422,7 +422,12 @@ export async function runMaintenance(db: D1Database, media: R2Bucket): Promise<M
     pruned,
     lettersQueued,
     anniversariesQueued,
-    email: { configured: emailConfigured(), sent: flush.sent, failed: flush.failed },
+    email: {
+      configured: emailConfigured(),
+      sent: flush.sent,
+      failed: flush.failed,
+      dead: flush.dead,
+    },
   };
 }
 

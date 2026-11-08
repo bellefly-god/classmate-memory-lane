@@ -5,10 +5,11 @@ import { createFileRoute } from "@tanstack/react-router";
  * session/reset/rate-limit cleanup, the letter-unlock and anniversary
  * notifications, then the email outbox.
  *
- * Safe to call as often as you like — the backup is claimed once per day and
- * every notification goes through a `system_state` claim, so a second call is a
- * no-op. `.github/workflows/nightly.yml` hits it every morning; nothing about
- * the request path depends on it having run.
+ * Safe to call as often as you like — the backup is claimed once per day, every
+ * notification goes through a `system_state` claim, and each queued email is
+ * claimed before delivery, so overlapping calls do not double-send. A second
+ * call is otherwise a no-op. `.github/workflows/nightly.yml` hits it every
+ * morning; nothing about the request path depends on it having run.
  *
  * If the `MAINTENANCE_KEY` secret is set, the caller must send it back in
  * `x-maintenance-key`. Without the secret the endpoint stays open (and still
