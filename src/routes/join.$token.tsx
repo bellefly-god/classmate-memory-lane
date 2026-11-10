@@ -85,7 +85,7 @@ function JoinPage() {
                 </Button>
                 <Button asChild variant="outline">
                   <Link to="/classes/$classId" params={{ classId: PRIMARY_SAMPLE_ID }}>
-                    Browse a sample book
+                    Browse a class book
                   </Link>
                 </Button>
               </div>

@@ -269,8 +269,8 @@ function MemberProfile() {
         ) : null}
 
         <DemoNote className="mt-10">
-          In the sample yearbook the classmates and portraits are fictional. In your own classes,
-          portraits are optional and privacy settings are enforced server-side.
+          In your own classes, portraits are optional and privacy settings are enforced
+          server-side.
         </DemoNote>
       </PageShell>
 

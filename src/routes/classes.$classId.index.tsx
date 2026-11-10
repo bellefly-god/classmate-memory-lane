@@ -165,7 +165,7 @@ function ClassHome() {
         <PageShell className="flex min-h-[520px] flex-col justify-end gap-6 pb-10 pt-16 text-[#f6f1e6] md:min-h-[620px] md:pb-14">
           <div className="max-w-xl animate-fade-up">
             <p className="text-[10px] uppercase tracking-[0.18em] text-[#f6f1e6]/70 sm:text-[11px] sm:tracking-[0.34em]">
-              {isSample ? "A class yearbook · sample book" : "A class yearbook"}
+              {isSample ? "A class yearbook · open to everyone" : "A class yearbook"}
             </p>
             <h1 className="mt-3 font-serif text-5xl italic leading-[1.02] md:text-7xl">{book.title}</h1>
             <p className="mt-4 font-serif text-2xl">{book.school}</p>
@@ -240,8 +240,8 @@ function ClassHome() {
         <PageShell className="pt-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border border-accent/50 bg-accent/10 px-5 py-4">
             <p className="text-sm">
-              This is the sample yearbook — fictional classmates, real layout. It stays read-only
-              so everybody sees the same pages.
+              This book is open to everyone and stays read-only, so every visitor sees the same
+              pages.
             </p>
             <div className="flex flex-wrap gap-2">
               {state.signedIn ? (
@@ -455,7 +455,7 @@ function ClassHome() {
       <PageShell>
         <DemoNote className="mt-10">
           {isSample
-            ? "The people, photos and stories in this sample class are fictional. Nothing you do here changes the book."
+            ? "This book is open to everyone and read-only — nothing you do here changes it."
             : "This book is only readable by the classmates who joined it. Anything you add is saved to D1 and appears for everyone in the class."}
         </DemoNote>
       </PageShell>

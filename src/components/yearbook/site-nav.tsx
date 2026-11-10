@@ -209,8 +209,8 @@ export function SiteFooter() {
         <div>
           <p className="font-hand text-2xl text-primary">OurYearbook</p>
           <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
-            A shared digital yearbook for one class at a time. Our public sample books contain
-            fictional schools, classmates and stories with illustrative images; your own class books are private to their members.
+            A shared digital yearbook for one class at a time. Two class books are open for
+            anyone to browse; your own class books stay private to their members.
           </p>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
             {SAMPLE_BOOKS.map((book) => (

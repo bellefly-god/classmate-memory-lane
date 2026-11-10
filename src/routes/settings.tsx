@@ -56,7 +56,7 @@ function Settings() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "ouryearbook-demo-export.json";
+    a.download = "ouryearbook-export.json";
     a.click();
     URL.revokeObjectURL(url);
     toast("Export downloaded.");

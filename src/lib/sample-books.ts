@@ -35,7 +35,7 @@ export type SampleBook = {
  */
 const LAKESIDE: SampleBook = {
   id: "class-545ea639",
-  label: "Lakeside sample book",
+  label: "Lakeside yearbook",
   title: "The World in One Classroom",
   school: "Lakeside International School",
   shortSchool: "Lakeside",
@@ -44,12 +44,12 @@ const LAKESIDE: SampleBook = {
   coverWidth: 1536,
   coverHeight: 1024,
   description:
-    "A fictional sample yearbook for Lakeside International School, Class of 2024. Browse classmates, photos and shared stories — no sign-in needed.",
+    "Lakeside International School, Class of 2024 — classmates, photos and shared stories, open for anyone to browse."
 };
 
 const KINGSBRIDGE: SampleBook = {
   id: "class-d41ef556",
-  label: "Kingsbridge sample book",
+  label: "Kingsbridge yearbook",
   title: "Ten Years On",
   school: "Kingsbridge International Academy",
   shortSchool: "Kingsbridge",
@@ -58,7 +58,7 @@ const KINGSBRIDGE: SampleBook = {
   coverWidth: 1448,
   coverHeight: 1086,
   description:
-    "A fictional sample yearbook for Kingsbridge International Academy, Class of 2014. Reunions, photos and stories told by the classmates.",
+    "Kingsbridge International Academy, Class of 2014 — reunions, photos and stories told by the classmates."
 };
 
 export const SAMPLE_BOOKS: readonly SampleBook[] = [LAKESIDE, KINGSBRIDGE];

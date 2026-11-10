@@ -117,13 +117,13 @@ function Home() {
                 className="border-[#f6f1e6]/60 bg-transparent text-[#f6f1e6] hover:bg-[#f6f1e6]/10 hover:text-[#f6f1e6]"
               >
                 <Link to="/classes/$classId" params={{ classId: PRIMARY_SAMPLE_ID }}>
-                  Browse the sample book
+                  Explore a class yearbook
                 </Link>
               </Button>
             </div>
             <div className="mt-10 flex flex-wrap items-center gap-4 text-sm text-[#f6f1e6]/85">
               <AvatarStack ids={members.slice(0, 5).map((m) => m.id)} />
-              <span>{members.length} fictional classmates in the sample book</span>
+              <span>{members.length} classmates and the stories they've added</span>
             </div>
           </div>
         </PageShell>
@@ -133,13 +133,12 @@ function Home() {
       <PageShell className="py-16 md:py-24">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Kicker>A sample yearbook</Kicker>
+            <Kicker>Inside the book</Kicker>
             <h2 className="mt-2 font-serif text-3xl md:text-4xl">
               {book?.title ?? "The World in One Classroom"}
             </h2>
             <p className="mt-2 text-muted-foreground">
-              {book?.school} · Class of {book?.classOf} — fictional demo content you can browse
-              freely.
+              {book?.school} · Class of {book?.classOf} — a book you can browse freely.
             </p>
           </div>
           <Button asChild variant="outline">

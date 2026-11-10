@@ -66,7 +66,7 @@ function MyClasses() {
   const join = async () => {
     const id = await actions.joinClass(token.trim());
     if (!id) {
-      setJoinError("That invite link doesn't match a class. Try the demo link below.");
+      setJoinError("That invite link doesn't match a class. Try one of the browse links below.");
       return;
     }
     setJoinError("");

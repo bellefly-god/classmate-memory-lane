@@ -56,7 +56,7 @@ export const Route = createFileRoute("/classes/$classId/memories/$memoryId")({
       };
     }
     const title = `${memory.title} · ${sample.book.shortSchool} | OurYearbook`;
-    const description = `${memory.title}, a ${memory.year} memory from the fictional ${sample.book.school} sample yearbook. Photos and classmates' stories.`;
+    const description = `${memory.title}, a ${memory.year} memory from ${sample.book.school}. Photos and classmates' stories.`;
     const url = `${sampleBookUrl(sample.book)}/memories/${encodeURIComponent(memory.id)}`;
     return {
       meta: [
@@ -592,7 +592,7 @@ function MemoryDetail() {
             {!canWrite ? (
               <p className="mt-12 border-t border-border pt-6 text-sm text-muted-foreground">
                 {book?.isSample
-                  ? "This is the sample yearbook, so the pages are read-only. Create your own class to start writing."
+                  ? "These pages are read-only. Create your own class to start writing."
                   : "You're reading this book as a visitor. Join the class to add your side of the story."}
               </p>
             ) : null}

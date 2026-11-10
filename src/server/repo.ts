@@ -402,7 +402,7 @@ async function membershipOf(db: D1Database, userId: string, classId: string) {
 }
 
 const SAMPLE_LOCKED =
-  "This is the sample yearbook — it stays read-only so everyone sees the same pages. Create your own class to start writing.";
+  "This book is read-only so everyone sees the same pages. Create your own class to start writing.";
 
 /**
  * Every write goes through here. It answers three questions at once: does the
@@ -1061,7 +1061,7 @@ export async function signUp(email: string, password: string, name?: string) {
 
   if (existing) {
     if (!existing.password_hash) {
-      throw new Error("That address belongs to a sample profile. Please use a different email.");
+      throw new Error("That address can't be used. Please try a different email.");
     }
     throw new Error("An account with this email already exists. Sign in instead.");
   }
@@ -1270,7 +1270,7 @@ export async function reportContent(userId: string, input: ReportInput) {
     .bind(classId)
     .first<{ is_sample: number }>();
   if (sample?.is_sample === 1) {
-    throw new Error("The sample yearbook is fictional — there's nothing to report.");
+    throw new Error("This book is read-only — there's nothing to report.");
   }
 
   await classGuard(db, userId, classId);

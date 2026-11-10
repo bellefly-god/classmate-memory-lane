@@ -31,7 +31,7 @@ export const Route = createFileRoute("/classes/$classId/classmates")({
         {
           name: "description",
           content: sample
-            ? `The fictional ${sample.school} class directory. Classmates are made up and these pages are read-only.`
+            ? `The ${sample.school} class directory — classmates, portraits and shared stories. These pages are read-only.`
             : "The class directory: only classmates who joined and chose to be listed appear here.",
         },
       ],
@@ -110,7 +110,7 @@ function Classmates() {
             </p>
           </div>
           {book.isSample ? (
-            <span className="text-sm text-muted-foreground">Fictional classmates · read-only sample</span>
+            <span className="text-sm text-muted-foreground">Open to everyone · read-only</span>
           ) : (
             <Button onClick={() => setInviteOpen(true)}>
               <UserPlus /> Invite someone
@@ -196,8 +196,8 @@ function Classmates() {
 
         <DemoNote className="mt-6">
           Portraits are optional — a classmate can stay listed with initials only, and people who
-          never join never get a public profile. In the sample yearbook, classmates and photos are
-          fictional and the pages are read-only.
+          never join never get a public profile. These pages are read-only, so every visitor sees
+          the same directory.
         </DemoNote>
       </PageShell>
 
